@@ -37,22 +37,34 @@ export async function staff() {
 }
 
 // ── MFA for administrators (TOTP, free in Supabase Auth) ──
+// Supabase returns the QR code as an SVG data URL with raw markup (quotes and all);
+// encode it so it is safe inside an <img src="...">.
+function qrSrc(q) {
+  if (!q) return "";
+  const m = q.match(/^data:image\/svg\+xml;[^,]*,([\s\S]*)$/);
+  const svg = m ? m[1] : q.trim().startsWith("<svg") ? q : null;
+  return svg === null ? q : "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
 function mfa(main, s) {
   return new Promise(async (resolve) => {
     const { data: f } = await C.auth.mfa.listFactors();
     const factor = f?.totp?.find((x) => x.status === "verified");
-    let factorId = factor?.id, qr = "";
+    let factorId = factor?.id, qr = "", secret = "";
     if (!factorId) {
+      // Drop half-finished enrollments from earlier visits so they don't pile up (Supabase caps factors per user).
+      for (const x of f?.all || []) if (x.factor_type === "totp" && x.status !== "verified") await C.auth.mfa.unenroll({ factorId: x.id });
       const { data, error } = await C.auth.mfa.enroll({ factorType: "totp", friendlyName: "Authenticator " + Date.now() });
       if (error) { main.innerHTML = `<div class="wrap" style="padding:40px"><div class="alert alert-error">${esc(error.message)}</div></div>`; return; }
-      factorId = data.id; qr = data.totp.qr_code;
+      factorId = data.id; qr = qrSrc(data.totp.qr_code); secret = data.totp.secret || "";
     }
     main.innerHTML = `<section class="block"><div class="wrap auth-box"><span class="eyebrow">Administrator</span>
       <h1 style="font-size:2rem">Two-step verification</h1>
       <p class="muted">Administrator access requires an authenticator app (for example Google Authenticator, Microsoft Authenticator or 1Password).</p>
       <form class="card" id="mfa">
-        ${qr ? `<p style="margin-top:0">Scan this code with your authenticator app, then enter the 6-digit code.</p><img src="${qr}" alt="QR code for authenticator enrollment" width="180" height="180" style="display:block;margin:0 auto 16px">` : ""}
-        <div class="field"><label for="totp">6-digit code</label><input id="totp" class="otp-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>
+        ${qr ? `<p style="margin-top:0">Scan this code with your authenticator app, then enter the 6-digit code.</p><img src="${esc(qr)}" alt="QR code for authenticator enrollment" width="180" height="180" style="display:block;margin:0 auto 12px">
+          ${secret ? `<p class="muted" style="font-size:.88rem;text-align:center;margin:0 0 16px">Can't scan it? Enter this key in the app instead:<br><code style="word-break:break-all;user-select:all">${esc(secret)}</code></p>` : ""}` : ""}
+        <div class="field"><label for="totp">6-digit code</label><input id="totp" type="text" class="otp-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></div>
         <div id="mfa-err" role="alert"></div>
         <button class="btn btn-primary" style="width:100%">Verify</button>
         <p style="text-align:center;margin:12px 0 0"><button type="button" class="btn-link" id="skip">Continue without admin tools</button></p>
