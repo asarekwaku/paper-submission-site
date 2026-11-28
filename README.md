@@ -97,6 +97,9 @@ Everything below can be changed in **Website content → Event & dates** without
 
 Free-tier note: Supabase pauses free projects after 7 days with no activity. During the call, normal use keeps it active. In quiet periods, an administrator can restore it from the dashboard in a minute; no data is lost.
 
+## Photos
+Page photos come from [Unsplash](https://unsplash.com/license) (free to use, no attribution required) and load from Unsplash's image CDN. The photo IDs are listed at the top of `assets/js/pages.js` (`IMG`); swap an ID to change a photo. Committee-approved University of Maryland photos can replace them later.
+
 ## Project layout
 ```
 index.html, call.html, program.html, speakers.html, presenters.html, venue.html   public pages

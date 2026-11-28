@@ -41,9 +41,9 @@ export const TRACKS = [
 
 export const MILESTONES = [
   { label: "Call for abstracts opens", date_text: "Monday, December 7, 2026" },
-  { label: "Abstract deadline", date_text: "Friday, January 29, 2027 · 11:59 p.m. ET", emphasis: true },
+  { label: "Abstract deadline", date_text: "Friday, January 29, 2027, 11:59 p.m. ET", emphasis: true },
   { label: "Review period", date_text: "February 1–12, 2027" },
-  { label: "Decisions released · registration opens", date_text: "Friday, February 19, 2027", emphasis: true },
+  { label: "Decisions released and registration opens", date_text: "Friday, February 19, 2027", emphasis: true },
   { label: "Presenter confirmation and registration due", date_text: "Friday, March 12, 2027" },
   { label: "Final program published", date_text: "Monday, March 22, 2027" },
   { label: "Slides and poster PDFs due", date_text: "Wednesday, March 24, 2027" },

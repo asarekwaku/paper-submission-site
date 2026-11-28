@@ -18,9 +18,9 @@ on conflict (id) do nothing;
 
 insert into milestones (label, date_text, sort, emphasis) values
 ('Call for abstracts opens', 'Monday, December 7, 2026', 1, false),
-('Abstract deadline', 'Friday, January 29, 2027 · 11:59 p.m. ET', 2, true),
+('Abstract deadline', 'Friday, January 29, 2027, 11:59 p.m. ET', 2, true),
 ('Review period', 'February 1–12, 2027', 3, false),
-('Decisions released · registration opens', 'Friday, February 19, 2027', 4, true),
+('Decisions released and registration opens', 'Friday, February 19, 2027', 4, true),
 ('Presenter confirmation and registration due', 'Friday, March 12, 2027', 5, false),
 ('Final program published', 'Monday, March 22, 2027', 6, false),
 ('Slides and poster PDFs due', 'Wednesday, March 24, 2027', 7, false),

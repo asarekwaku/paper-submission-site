@@ -39,8 +39,8 @@ export async function portal(view) {
 const bar = (s, title, sub = "") => `
   <div class="page-hero"><div class="wrap" style="display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap">
     <div><span class="eyebrow">Student portal</span><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ""}</div>
-    <div style="text-align:right;color:#cfd8e5;font-size:.9rem">Signed in as <strong style="color:#fff">${esc(s.user.email)}</strong><br>
-      <button class="btn-link" style="color:#fff" id="signout">Sign out</button></div>
+    <div class="who-box">Signed in as <strong>${esc(s.user.email)}</strong><br>
+      <button class="btn-link" id="signout">Sign out</button></div>
   </div></div>`;
 const wireSignout = () => $("#signout")?.addEventListener("click", signOut);
 
@@ -166,13 +166,13 @@ async function edit({ settings, tracks }, s) {
         <span class="error-text" id="confirm_coauthors-err"></span></div>
     </section>
   </div>
-  <div class="sticky-actions"><div class="wrap narrow">
+  <div class="sticky-actions"><div class="wrap narrow"><div class="sticky-inner">
     <span class="save-state" id="save-state" aria-live="polite">${rec?.draft_updated_at ? "Draft saved " + esc(fmtET(rec.draft_updated_at)) : "Not saved yet"}</span>
     <span style="display:flex;gap:10px;flex-wrap:wrap">
       <button type="button" class="btn btn-ghost" id="save">Save draft</button>
       <button type="submit" class="btn btn-primary">Preview final submission</button>
     </span>
-  </div></div>
+  </div></div></div>
   </form>
   <dialog id="preview" aria-labelledby="pv-title"><div class="dlg-body" id="pv-body"></div>
     <div class="dlg-foot"><button class="btn btn-ghost" id="pv-back">Keep editing</button><button class="btn btn-primary" id="pv-submit">Submit final abstract</button></div></dialog>`;
@@ -195,9 +195,9 @@ async function edit({ settings, tracks }, s) {
       <div class="field" style="margin:0"><label>Author ${i + 1} name <span class="req">*</span></label><input type="text" data-k="name" value="${esc(a.name)}"></div>
       <div class="field" style="margin:0"><label>Affiliation <span class="req">*</span></label><input type="text" data-k="affiliation" value="${esc(a.affiliation)}"></div>
       <div class="field" style="margin:0"><label>Email</label><input type="email" data-k="email" value="${esc(a.email)}"></div>
-      <div style="display:flex;gap:4px">
-        <button type="button" class="btn btn-ghost btn-sm" data-act="up" aria-label="Move author ${i + 1} up" ${i === 0 ? "disabled" : ""}>↑</button>
-        <button type="button" class="btn btn-ghost btn-sm" data-act="rm" aria-label="Remove author ${i + 1}">✕</button></div>
+      <div class="row-actions">
+        <button type="button" class="btn btn-ghost btn-icon" data-act="up" aria-label="Move author ${i + 1} up" ${i === 0 ? "disabled" : ""}>↑</button>
+        <button type="button" class="btn btn-ghost btn-icon" data-act="rm" aria-label="Remove author ${i + 1}">✕</button></div>
     </div></div>`;
   let authors = d.authors?.length ? d.authors : [{}];
   const readAuthors = () => [...authorsEl.querySelectorAll(".author-row")].map((r) =>

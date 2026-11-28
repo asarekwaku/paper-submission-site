@@ -14,33 +14,67 @@ export async function page(name) {
 }
 const titleFor = (n) => ({ index: "Home", call: "Call for Abstracts", program: "Program", speakers: "Speakers", presenters: "Presenter Information", venue: "Venue & Contact" }[n]);
 
+// Free photos from Unsplash (Unsplash License: free to use, no attribution required).
+// Served from Unsplash's image CDN at the size each slot needs.
+const IMG = {
+  home: "1768323555231-5497afb0b6ec",       // aerial cloverleaf interchange
+  call: "1565119491907-870142d58062",       // vaulted subway station
+  program: "1540575467063-178a50c2df87",    // conference audience
+  speakers: "1531058020387-3be344556be6",   // lecture hall with audience
+  presenters: "1712903911017-7c10a3c4b3e5", // student presenting a poster
+  venue: "1494351651467-29e2791a2cee",      // campus at night
+  tracks: [
+    "1570179011638-67891aa17942",           // light trails: data and ITS
+    "1594306280489-ddaaf2439841",           // traffic signal: operations and safety
+    "1772852331753-fc11e83a7288",           // road paving: materials and infrastructure
+    "1474487548417-781cb71495f3",           // freight locomotive: rail and freight
+  ],
+};
+const photo = (id, w, h) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}${h ? `&h=${h}` : ""}&q=70`;
+const trackImg = (i) => IMG.tracks[i % IMG.tracks.length];
+
+function banner(img, title, sub = "", ribbon = "") {
+  return `<div class="banner" style="--img:url('${photo(img, 1920, 560)}')"><div class="wrap">
+      <h1>${title}</h1>${sub ? `<p>${sub}</p>` : ""}</div></div>
+    ${ribbon ? `<div class="ribbon"><div class="wrap"><p>${ribbon}</p></div></div>` : ""}`;
+}
+
 function primaryCta(s) {
   const w = windowState(s);
   return w.open
-    ? `<a class="btn btn-primary" href="${url("portal/edit.html")}">Submit an abstract</a>`
-    : `<a class="btn btn-primary" href="${url("portal/index.html")}">Track your submission</a>`;
+    ? `<a class="btn btn-gold" href="${url("portal/edit.html")}">Submit an abstract</a>`
+    : `<a class="btn btn-gold" href="${url("portal/index.html")}">Track your submission</a>`;
 }
 
-function keyDates(s) {
+function deadlineBox(s, { lim = 300, intro = true } = {}) {
   const w = windowState(s);
-  const rows = [
-    ["Call opens", fmtET(s.call_opens, { time: false })],
-    ["Abstracts due", fmtCutoff(s.deadline, { time: false }), "11:59 p.m. Eastern" + (w.kind === "regular" ? `, ${countdown(s.deadline).toLowerCase()}` : ""), true],
-    ["Decisions released", fmtET(s.decisions_release_at, { time: false })],
-    ["Conference", `${fmtDay(s.day1, false).replace(/, \d{4}$/, "")}–${new Date(s.day2 + "T00:00:00Z").getUTCDate()}, ${s.day2.slice(0, 4)}`],
-  ];
-  return `<aside class="dates" aria-labelledby="kd-h"><h2 id="kd-h">Key dates</h2><dl>
-    ${rows.map(([a, b, c, key]) => `<div class="${key ? "key" : ""}"><dt>${a}</dt><dd>${esc(b)}${c ? `<small>${esc(c)}</small>` : ""}</dd></div>`).join("")}
-  </dl></aside>`;
+  const closes = w.kind === "late" ? s.late_closes : s.deadline;
+  return `<div class="deadline-box">
+    <p class="label">${w.kind === "late" ? "Late-breaking abstracts are due" : "Abstracts are due"}</p>
+    <p class="big">${esc(fmtCutoff(closes, { time: false }))}</p>
+    <p class="countdown">${w.open ? "by 11:59 p.m. Eastern, " + esc(countdown(w.closes).toLowerCase()) : w.kind === "before" ? "The call opens " + esc(fmtET(s.call_opens, { time: false })) : "Submissions are closed"}</p>
+    ${intro ? `<p>Undergraduate, master's and doctoral students are invited to submit an abstract of up to ${lim} words. No full paper is needed, and the committee assigns oral or poster format after review.</p>` : ""}
+    <div class="actions">
+      ${w.open ? `<a class="btn btn-primary" href="${url("portal/edit.html")}">New submission</a>` : `<a class="btn btn-primary" aria-disabled="true" role="link">New submission</a>`}
+      <a class="btn" href="${url("portal/index.html")}">My submissions</a>
+    </div>
+  </div>`;
 }
 
-function tracksGrid(tracks, withTopics = false) {
+function trackCards(tracks) {
+  return `<div class="track-cards">${tracks.map((t, i) => `
+    <article class="track-card t${(i % 4) + 1}">
+      <img src="${photo(trackImg(i), 640, 400)}" alt="" loading="lazy">
+      <div class="body"><span class="tag">Track ${i + 1}</span><h3>${esc(t.name)}</h3><p>${esc(t.summary || "")}</p></div>
+    </article>`).join("")}</div>`;
+}
+
+function tracksGrid(tracks) {
   return `<ol class="tracks">${tracks.map((t, i) => `
     <li>
-      <span class="tag">Track ${i + 1}</span>
-      <h3>${esc(t.name)}</h3>
-      <p>${esc(t.summary || "")}</p>
-      ${withTopics ? `<ul>${splitTopics(t.topics).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      <img src="${photo(trackImg(i), 200, 200)}" alt="" loading="lazy">
+      <div><span class="tag">Track ${i + 1}</span><h3>${esc(t.name)}</h3><p>${esc(t.summary || "")}</p></div>
+      <ul>${splitTopics(t.topics).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
     </li>`).join("")}</ol>`;
 }
 
@@ -52,38 +86,35 @@ function route(milestones) {
 // ── Home ──
 function home({ settings: s, tracks, milestones, content, sessions }) {
   const w = windowState(s);
+  const lim = s.word_limit || 300;
   const fri = sessions.filter((x) => x.day === s.day1), sat = sessions.filter((x) => x.day === s.day2);
   $("#main").innerHTML = `
-  <section class="hero">
+  <section class="banner hero" style="--img:url('${photo(IMG.home, 2000, 900)}')">
     <div class="wrap">
-      <div>
-        <p class="eyebrow">${w.open ? "Call for abstracts now open" : w.kind === "before" ? "Call for abstracts opens " + fmtET(s.call_opens, { time: false }) : "Call for abstracts"}</p>
-        <h1>${esc(s.name)}</h1>
-        <p class="lede">A student research conference on transportation, hosted at ${esc(s.venue)}, ${esc(s.venue_detail)}. Keynotes, student oral talks and poster sessions across four research tracks.</p>
-        <div class="hero-actions">
-          ${primaryCta(s)}
-          <a class="btn btn-ghost" href="${url("call.html")}">Read the call</a>
-        </div>
+      <p class="eyebrow">${w.open ? "Call for abstracts now open" : w.kind === "before" ? "Call for abstracts opens " + fmtET(s.call_opens, { time: false }) : "Call for abstracts"}</p>
+      <h1>${esc(s.name)}</h1>
+      <p class="lede">${fmtDay(s.day1, false).replace(/, \d{4}$/, "")}–${new Date(s.day2 + "T00:00:00Z").getUTCDate()}, ${s.day2.slice(0, 4)}, at ${esc(s.venue)}, ${esc(s.venue_detail)}</p>
+      <div class="hero-actions">
+        ${primaryCta(s)}
+        <a class="btn btn-outline-light" href="${url("call.html")}">Read the call</a>
       </div>
-      ${keyDates(s)}
     </div>
   </section>
+  <div class="ribbon"><div class="wrap"><p>Submit your abstract and present your transportation research to the region</p></div></div>
 
   <section class="block">
-    <div class="wrap">
-      <div class="grid grid-2" style="gap:64px;align-items:start">
-        <div class="reading">
-          <h2>About the conference</h2>
-          ${paras(content.home_intro)}
-          <p><a href="${url("program.html")}">See the program overview</a></p>
-        </div>
-        <div><h2>Format</h2><dl class="facts">
-          <dt>Friday</dt><dd>Registration, check-in and opening activities</dd>
-          <dt>Saturday</dt><dd>Keynotes, student oral talks and poster sessions</dd>
-          <dt>Talks</dt><dd>12 minutes to present, 3 for questions</dd>
-          <dt>Abstracts</dt><dd>Up to ${s.word_limit || 300} words. No full paper needed</dd>
-        </dl></div>
+    <div class="wrap split-intro">
+      <div>
+        <h2>Why present at MATC 2027</h2>
+        <ul class="why">
+          <li><strong>Reach practitioners.</strong> Share your work with agencies, consultants, industry and faculty from across the Mid-Atlantic.</li>
+          <li><strong>Build your record.</strong> An accepted talk or poster is a conference presentation you can list on your CV.</li>
+          <li><strong>Get feedback early.</strong> Work in progress is welcome; reviewers and audiences respond to research at any stage.</li>
+          <li><strong>Meet the field.</strong> Two days with fellow students, researchers and future employers.</li>
+        </ul>
+        ${paras(content.home_intro)}
       </div>
+      ${deadlineBox(s, { lim })}
     </div>
   </section>
 
@@ -91,34 +122,40 @@ function home({ settings: s, tracks, milestones, content, sessions }) {
     <div class="wrap">
       <div class="section-head"><h2>Research tracks</h2>
         <p>Choose the closest primary track. Topic examples are illustrative: related research is welcome.</p></div>
-      ${tracksGrid(tracks)}
-      <p style="margin-top:28px"><a href="${url("call.html#tracks")}">See the topics in each track</a></p>
+      ${trackCards(tracks)}
+      <p style="margin:28px 0 0"><a class="btn btn-ghost" href="${url("call.html#tracks")}">See the topics in each track</a></p>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <h2>Important dates and deadlines</h2>
+      ${route(milestones)}
+      <p class="note">All times are Eastern Time (America/New_York).</p>
     </div>
   </section>
 
   <section class="block">
-    <div class="wrap">
-      <div class="grid grid-2" style="gap:64px;align-items:start">
-        <div>
-          <h2>Program</h2>
-          <dl class="facts">
-            <dt>${fmtDay(s.day1)}</dt><dd>${fri.map((x) => esc(x.title)).join(", ") || "Registration and opening activities"}</dd>
-            <dt>${fmtDay(s.day2)}</dt><dd>${sat.map((x) => esc(x.title)).join(", ") || "Keynotes, student oral talks and posters"}</dd>
-          </dl>
-        </div>
-        <div>
-          <h2>Important dates</h2>
-          ${route(milestones)}
-        </div>
+    <div class="wrap split-intro">
+      <div>
+        <h2>Two days in College Park</h2>
+        <dl class="facts">
+          <dt>${fmtDay(s.day1)}</dt><dd>${fri.map((x) => esc(x.title)).join(", ") || "Registration and opening activities"}</dd>
+          <dt>${fmtDay(s.day2)}</dt><dd>${sat.map((x) => esc(x.title)).join(", ") || "Keynotes, student oral talks and posters"}</dd>
+          <dt>Talks</dt><dd>12 minutes to present, 3 for questions</dd>
+          <dt>Abstracts</dt><dd>Up to ${lim} words. No full paper needed</dd>
+        </dl>
+        <p style="margin-top:20px"><a href="${url("program.html")}">See the program overview</a></p>
       </div>
+      <img class="side-photo" src="${photo(IMG.program, 900, 675)}" alt="An audience seated in a lecture hall facing a speaker" loading="lazy">
     </div>
   </section>
 
   <section class="cta-band">
     <div class="wrap">
-      <div><h2>${w.open ? "Submit your abstract" : "Follow your submission"}</h2>
+      <div><h2>${w.open ? "Ready to submit?" : "Follow your submission"}</h2>
         <p>${w.open ? `Abstracts are due ${esc(fmtCutoff(w.closes))}.` : "Sign in to the student portal to follow your abstract through to a decision."}</p></div>
-      <div class="hero-actions" style="margin:0">${primaryCta(s)}<a class="btn btn-ghost" href="${url("portal/index.html")}">My submissions</a></div>
+      <div class="hero-actions" style="margin:0">${primaryCta(s)}<a class="btn btn-outline-light" href="${url("portal/index.html")}">My submissions</a></div>
     </div>
   </section>`;
 }
@@ -128,8 +165,7 @@ function call({ settings: s, tracks, milestones, content }) {
   const w = windowState(s);
   const lim = s.word_limit || 300;
   $("#main").innerHTML = `
-  <div class="page-hero"><div class="wrap"><h1>Present your transportation research</h1>
-    <p>Students are invited to submit abstracts of up to ${lim} words. This call requests abstracts only: no full paper is needed.</p></div></div>
+  ${banner(IMG.call, "Call for Abstracts", `Students are invited to submit abstracts of up to ${lim} words. This call requests abstracts only: no full paper is needed.`, "Present your research at the Mid-Atlantic Transportation Conference")}
   <section class="block"><div class="wrap layout-aside">
     <article class="prose">
       <h2 id="eligibility">Who can submit</h2>
@@ -137,7 +173,7 @@ function call({ settings: s, tracks, milestones, content }) {
 
       <h2 id="tracks">Tracks and topics</h2>
       <p>Select one primary track and, optionally, a secondary topic. The examples below are illustrative: research related to a track can be submitted under the closest one.</p>
-      ${tracksGrid(tracks, true)}
+      ${tracksGrid(tracks)}
       ${s.topics_pdf_url ? `<p style="margin-top:20px"><a class="btn btn-ghost" href="${esc(s.topics_pdf_url)}" download>Download the UMD research areas and topics (PDF)</a></p>` : ""}
 
       <h2 id="dates">Important dates</h2>
@@ -169,16 +205,8 @@ function call({ settings: s, tracks, milestones, content }) {
       <p>Oral talks are 12 minutes plus 3 minutes for questions. Posters are proposed at 36 × 48 inches, portrait, subject to board confirmation. See <a href="${url("presenters.html")}">Presenter Information</a>.</p>
     </article>
 
-    <aside>
-      <div class="deadline-card">
-        <h3>${w.kind === "late" ? "Late-breaking deadline" : "Abstract deadline"}</h3>
-        <div class="big">${esc(fmtCutoff(w.kind === "late" ? s.late_closes : s.deadline, { time: false }))}</div>
-        <div class="countdown">${w.open ? "11:59 p.m. Eastern, " + esc(countdown(w.closes).toLowerCase()) : w.kind === "before" ? "Opens " + esc(fmtET(s.call_opens, { time: false })) : "Submissions are closed"}</div>
-        ${w.open ? `<a class="btn btn-primary" href="${url("portal/edit.html")}">New submission</a>`
-                 : `<a class="btn btn-primary" aria-disabled="true" role="link">New submission</a>`}
-        <a class="btn btn-ghost" href="${url("portal/index.html")}">My submissions</a>
-        <small>Abstract only, up to ${lim} words. The committee assigns oral or poster format after review.</small>
-      </div>
+    <aside>${deadlineBox(s, { lim, intro: false })}
+      <p class="muted" style="font-size:.88rem;margin-top:14px">Abstract only, up to ${lim} words. The committee assigns oral or poster format after review.</p>
     </aside>
   </div></section>`;
 }
@@ -189,8 +217,7 @@ function program({ settings: s, sessions }) {
   const days = [s.day1, s.day2];
   const lead = { [s.day1]: "Registration and opening activities", [s.day2]: "Presentation program" };
   $("#main").innerHTML = `
-  <div class="page-hero"><div class="wrap"><h1>Program</h1>
-    <p>Friday opens the conference with registration and welcome activities. Saturday is dedicated to keynotes, student oral talks and posters. Session times, rooms and presenters are added once approved.</p></div></div>
+  ${banner(IMG.program, "Program", "Friday opens the conference with registration and welcome activities. Saturday is dedicated to keynotes, student oral talks and posters. Session times, rooms and presenters are added once approved.")}
   <section class="block"><div class="wrap narrow">
     ${days.map((d) => {
       const list = sessions.filter((x) => x.day === d);
@@ -210,8 +237,7 @@ function program({ settings: s, sessions }) {
 // ── Speakers ──
 function speakers({ speakers: list }) {
   $("#main").innerHTML = `
-  <div class="page-hero"><div class="wrap"><h1>Keynote speakers</h1>
-    <p>A research keynote and an industry practitioner keynote anchor the Saturday program.</p></div></div>
+  ${banner(IMG.speakers, "Keynote speakers", "A research keynote and an industry practitioner keynote anchor the Saturday program.")}
   <section class="block"><div class="wrap">
   ${list.length ? `<div class="grid grid-2" style="gap:40px">${list.map((p) => `
     <article class="speaker">
@@ -222,15 +248,16 @@ function speakers({ speakers: list }) {
         ${p.talk_title ? `<p><strong>${esc(p.talk_title)}</strong></p>` : ""}
         ${paras(p.bio || "")}</div>
     </article>`).join("")}</div>`
-  : `<div class="tba"><h2>Speakers to be announced</h2><p class="muted" style="margin:0">Keynote speakers will be listed here once confirmed.</p></div>`}
+  : `<div class="tba"><div><h2>Speakers to be announced</h2><p class="muted">Keynote speakers will be listed here once confirmed. Saturday opens with a research keynote and an industry practitioner keynote.</p>
+      <a class="btn btn-ghost" href="${url("program.html")}">See the program</a></div>
+      <img src="${photo(IMG.speakers, 900, 600)}" alt="An audience in a lecture hall facing a projection screen" loading="lazy"></div>`}
   </div></section>`;
 }
 
 // ── Presenter information ──
 function presenters({ settings: s, content }) {
   $("#main").innerHTML = `
-  <div class="page-hero"><div class="wrap"><h1>Preparing your presentation</h1>
-    <p>Every contributed presentation is delivered by a student. The committee assigns oral or poster format after review.</p></div></div>
+  ${banner(IMG.presenters, "Presenter information", "Every contributed presentation is delivered by a student. The committee assigns oral or poster format after review.", "Preparing your talk or poster")}
   <section class="block"><div class="wrap">
     <div class="grid grid-2">
       <article class="card"><span class="eyebrow">Oral presentation</span><h3>12 minutes + 3 for questions</h3>
@@ -253,21 +280,20 @@ function presenters({ settings: s, content }) {
 // ── Venue & contact ──
 function venue({ settings: s, content }) {
   $("#main").innerHTML = `
-  <div class="page-hero"><div class="wrap"><h1>${esc(s.venue)}</h1>
-    <p>${esc(s.venue_detail)}</p></div></div>
+  ${banner(IMG.venue, esc(s.venue), esc(s.venue_detail))}
   <section class="block"><div class="wrap grid grid-2" style="gap:40px;align-items:start">
     <div class="prose">
       <h2>Getting here</h2>
       ${paras(content.venue_info)}
       <p><a class="btn btn-ghost" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent("A. James Clark Hall, University of Maryland, College Park, MD")}" target="_blank" rel="noopener">Open in maps</a></p>
     </div>
-    <div class="card">
-      <h3>Contact</h3>
-      <dl style="margin:0">
-        <dt class="muted">Conference mailbox</dt><dd style="margin:0 0 12px">${s.mailbox ? `<a href="mailto:${esc(s.mailbox)}">${esc(s.mailbox)}</a>` : "To be announced"}</dd>
-        <dt class="muted">Accessibility requests</dt><dd style="margin:0 0 12px">${s.accessibility_contact ? esc(s.accessibility_contact) : "To be announced"}</dd>
+    <aside class="side-panel" aria-labelledby="contact-h">
+      <h2 id="contact-h">Contact</h2>
+      <dl>
+        <dt>Conference mailbox</dt><dd>${s.mailbox ? `<a href="mailto:${esc(s.mailbox)}">${esc(s.mailbox)}</a>` : "To be announced"}</dd>
+        <dt>Accessibility requests</dt><dd>${s.accessibility_contact ? esc(s.accessibility_contact) : "To be announced"}</dd>
       </dl>
-      <p class="muted" style="margin:0;font-size:.92rem">Questions about a specific abstract? Include your reference number (for example MATC27-0001).</p>
-    </div>
+      <p class="muted" style="margin:16px 0 0;font-size:.9rem;padding-top:12px;border-top:1px solid var(--line)">Questions about a specific abstract? Include your reference number (for example MATC27-0001).</p>
+    </aside>
   </div></section>`;
 }
