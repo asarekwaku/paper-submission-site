@@ -1,0 +1,20 @@
+name: Send notification emails
+
+# Free scheduler: every 10 minutes, ask the Supabase Edge Function to deliver
+# queued emails. Requires repository secrets NOTIFY_URL and CRON_SECRET.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    if: ${{ vars.NOTIFICATIONS_ENABLED == 'true' }}
+    steps:
+      - name: Deliver queued notifications
+        run: |
+          curl -fsS -X POST "$NOTIFY_URL" -H "x-cron-secret: $CRON_SECRET" -H "Content-Type: application/json" -d '{}'
+        env:
+          NOTIFY_URL: ${{ secrets.NOTIFY_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}

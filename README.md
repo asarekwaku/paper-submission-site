@@ -1,0 +1,110 @@
+# Mid-Atlantic Transportation Conference 2027: website and abstract portal
+
+A public conference website plus a private abstract submission and review portal, built to run on **free hosting**:
+
+| Piece | Service | Free tier |
+| --- | --- | --- |
+| Website (static HTML/CSS/JS) | GitHub Pages | Free for public repositories |
+| Sign-in, database, file uploads | Supabase | 500 MB database, 1 GB file storage, 50,000 monthly users |
+| Notification emails (optional) | Resend + GitHub Actions | 3,000 emails/month |
+
+There is no build step. The site is plain HTML and JavaScript modules, so you can edit any page and push.
+
+## What's included
+
+**Public pages:** Home, Call for Abstracts (tracks, important dates, deadline card, topics PDF), Program, Speakers, Presenter Information, Venue & Contact. Content, dates, speakers, sessions and tracks are edited in the staff workspace, with no code changes.
+
+**Student portal** (`/portal/`):
+- passwordless sign-in by email code;
+- one entry per abstract, saved automatically as a draft;
+- a live word counter that uses the same rule as the server (whitespace-separated words, 300 maximum, abstract body only);
+- an optional PDF upload, with the typed text kept as the official version;
+- a preview before final submission;
+- a receipt with a reference number (MATC27-0001), version history and a PDF download;
+- editing until the deadline, withdrawal, clarification responses, and confirming or declining an acceptance.
+
+**Staff workspace** (`/staff/`), with access by role:
+- **Administrator:** sees all submissions with search and filters, downloads a filtered ZIP of PDFs, exports CSV, assigns and reassigns reviewers, records screening, requests clarifications, promotes waitlisted abstracts and manages the team and reviewer pools. Two-step verification is required.
+- **Reviewer:** sees only assigned abstracts, scores five criteria from 1 to 5, proposes an outcome with an author message and confidential notes, declares conflicts, and sends the decision once it is approved.
+- **Chief Editor:** approves the exact decision or returns it with required changes. The Chief Editor and the reviewer on an abstract must be different people.
+- **Communications editor:** edits event settings and dates, page text (draft and publish), speakers, program sessions, milestones and tracks, and uploads the topics PDF and speaker photos.
+- **Track chair:** sees progress for their own track and reassigns within it.
+
+**Server-side rules** (`supabase/migrations/0001_schema.sql`). Every rule below is enforced in the database, not in the browser:
+- submission windows in Eastern Time, with the deadline as an exclusive cutoff (January 29 at 11:59 p.m. is accepted; midnight is rejected);
+- an optional late window;
+- 300-word limit;
+- one reference number per abstract, even when a submit request is repeated;
+- version history; a new version cancels the earlier review and approval and is routed again;
+- automatic routing to the eligible reviewer in the track pool with the fewest open assignments, breaking ties by whoever was assigned least recently;
+- an alert to administrators when a track has no eligible reviewer;
+- exclusive assignments;
+- any change to an approved decision withdraws the approval;
+- decisions can be sent only from the release date;
+- one email per decision;
+- an audit log of submissions, assignments, approvals, sends, confirmations and downloads.
+
+Row-level security keeps each student to their own records, and keeps reviewer notes and Chief Editor comments private.
+
+## Setup (about 30 minutes)
+
+### 1. Create the Supabase project
+1. Sign up at [supabase.com](https://supabase.com) and create a project (free plan). Choose the US East region.
+2. Open **SQL Editor** and run these three files in order: `supabase/migrations/0001_schema.sql`, `0002_seed.sql`, `0003_storage.sql`.
+3. **Authentication → Sign In / Providers → Email:** keep Email enabled. Under **Authentication → Emails → Magic Link**, add the code to the template so students can type it:
+   ```html
+   <h2>Your MATC 2027 sign-in code</h2>
+   <p>Enter this code: <strong>{{ .Token }}</strong></p>
+   <p>Or <a href="{{ .ConfirmationURL }}">sign in with this link</a>.</p>
+   ```
+4. **Authentication → URL Configuration:** set the Site URL to `https://asarekwaku.github.io/paper-submission-site/` and add the same URL followed by `**` to the redirect URLs.
+5. **Authentication → Multi-Factor:** make sure TOTP is enabled (administrators need it).
+6. Supabase's built-in email sender is limited to a few messages per hour. Before launch, set up custom SMTP under **Project Settings → Authentication → SMTP**. Resend's free tier works; use the conference mailbox domain once it is approved.
+
+### 2. Connect the website
+Copy **Project URL** and the **anon public key** from **Project Settings → API** into `assets/js/config.js`. The anon key is meant to be public, because every table is protected on the server.
+
+### 3. Publish on GitHub Pages
+```bash
+git remote add origin https://github.com/asarekwaku/paper-submission-site.git
+```
+```bash
+git push -u origin main
+```
+In the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**. The site deploys on every push to `https://asarekwaku.github.io/paper-submission-site/`.
+
+### 4. Add the first administrator
+In the Supabase SQL Editor, run:
+```sql
+insert into staff_invites (email, role) values ('your.name@umd.edu', 'admin');
+```
+Then sign in at `/staff/` with that address and set up two-step verification. Add everyone else under **Team & reviewer pools**. Tick the track boxes next to each reviewer to put them in that track's pool.
+
+### 5. Notification emails (optional but recommended)
+Submissions, assignments, approvals and decisions add messages to the `notifications` table. To deliver them:
+1. Create a free [Resend](https://resend.com) account and verify the sending domain.
+2. Deploy the function with the Supabase CLI: `supabase functions deploy send-notifications --no-verify-jwt`.
+3. Set its secrets: `supabase secrets set RESEND_API_KEY=... MAIL_FROM="MATC 2027 <noreply@your-domain>" CRON_SECRET=<random string>`.
+4. In GitHub, add repository secrets `NOTIFY_URL` (`https://<project>.supabase.co/functions/v1/send-notifications`) and `CRON_SECRET`, plus a repository variable `NOTIFICATIONS_ENABLED=true`. The workflow sends queued mail every 10 minutes and retries failures up to 5 times without duplicating messages.
+
+## Before launch: committee decisions
+Everything below can be changed in **Website content → Event & dates** without code:
+- event name and dates, Friday opening agenda, Saturday session times, keynotes and rooms;
+- eligible email domains (blank means any verified address), the per-author limit and the late window;
+- word limit (300), blind review on or off, reviewer pools and the Chief Editor account;
+- conference mailbox, registration link, materials link and the topics PDF;
+- the disclosure policy for accepted titles and presenters. Sessions stay private until marked published.
+
+Free-tier note: Supabase pauses free projects after 7 days with no activity. During the call, normal use keeps it active. In quiet periods, an administrator can restore it from the dashboard in a minute; no data is lost.
+
+## Project layout
+```
+index.html, call.html, program.html, speakers.html, presenters.html, venue.html   public pages
+portal/            student portal (dashboard, form, submission detail)
+staff/             organizer workspace
+assets/css/site.css
+assets/js/         site.js (layout, data), pages.js, portal.js, staff.js, auth.js, pdf.js, config.js, defaults.js
+supabase/migrations/   database schema, seed content, storage buckets
+supabase/functions/    email delivery function
+.github/workflows/     GitHub Pages deploy, email scheduler
+```
