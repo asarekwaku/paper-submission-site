@@ -4,7 +4,7 @@ A public conference website plus a private abstract submission and review portal
 
 | Piece | Service | Free tier |
 | --- | --- | --- |
-| Website (static HTML/CSS/JS) | GitHub Pages | Free for public repositories |
+| Website (static HTML/CSS/JS) | Vercel (Hobby) or GitHub Pages | Free |
 | Sign-in, database, file uploads | Supabase | 500 MB database, 1 GB file storage, 50,000 monthly users |
 | Notification emails (optional) | Resend + GitHub Actions | 3,000 emails/month |
 
@@ -57,21 +57,26 @@ Row-level security keeps each student to their own records, and keeps reviewer n
    <p>Enter this code: <strong>{{ .Token }}</strong></p>
    <p>Or <a href="{{ .ConfirmationURL }}">sign in with this link</a>.</p>
    ```
-4. **Authentication → URL Configuration:** set the Site URL to `https://asarekwaku.github.io/paper-submission-site/` and add the same URL followed by `**` to the redirect URLs.
+4. **Authentication → URL Configuration:** set the Site URL to the site's address (for example `https://matc-2027.vercel.app/`) and add the same URL followed by `**` to the redirect URLs. If the site is live on more than one address (Vercel and GitHub Pages), add a redirect URL for each.
 5. **Authentication → Multi-Factor:** make sure TOTP is enabled (administrators need it).
 6. Supabase's built-in email sender is limited to a few messages per hour. Before launch, set up custom SMTP under **Project Settings → Authentication → SMTP**. Resend's free tier works; use the conference mailbox domain once it is approved.
 
 ### 2. Connect the website
 Copy **Project URL** and the **anon public key** from **Project Settings → API** into `assets/js/config.js`. The anon key is meant to be public, because every table is protected on the server.
 
-### 3. Publish on GitHub Pages
-```bash
-git remote add origin https://github.com/asarekwaku/paper-submission-site.git
-```
-```bash
-git push -u origin main
-```
-In the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**. The site deploys on every push to `https://asarekwaku.github.io/paper-submission-site/`.
+### 3. Publish the website
+The repository is already set up for both hosts. Pick one (or keep both while you switch).
+
+**Vercel (recommended)**
+1. Sign in at [vercel.com](https://vercel.com) with GitHub and choose **Add New → Project**.
+2. Import `asarekwaku/paper-submission-site`. `vercel.json` already sets Framework Preset to *Other*, no build command, and the repository root as the output, so accept the defaults and click **Deploy**.
+3. Every push to `main` redeploys. To use a custom domain, add it under **Project → Settings → Domains**.
+4. Add the Vercel address to Supabase's redirect URLs (step 1.4).
+
+`vercel.json` also sets security headers and tells browsers to recheck HTML, JS and CSS on every visit, so changes (including `config.js`) show up immediately. `.vercelignore` keeps `supabase/`, `.github/` and this README off the public site.
+
+**GitHub Pages**
+In the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**. The site deploys on every push to `https://asarekwaku.github.io/paper-submission-site/`. Browsers may keep old files for up to 10 minutes after a deploy. To retire Pages after moving to Vercel, set Source to *None* and delete `.github/workflows/pages.yml`.
 
 ### 4. Add the first administrator
 In the Supabase SQL Editor, run:
@@ -110,4 +115,5 @@ assets/js/         site.js (layout, data), pages.js, portal.js, staff.js, auth.j
 supabase/migrations/   database schema, seed content, storage buckets
 supabase/functions/    email delivery function
 .github/workflows/     GitHub Pages deploy, email scheduler
+vercel.json, .vercelignore   Vercel hosting settings
 ```

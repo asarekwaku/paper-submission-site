@@ -1,5 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Page not found · MATC 2027</title>
-<link rel="stylesheet" href="/paper-submission-site/assets/css/site.css"></head>
+<script>
+  // Works on any host: GitHub Pages serves the site under /paper-submission-site/, Vercel at the domain root.
+  (function () {
+    var p = "/paper-submission-site/";
+    var base = location.pathname.indexOf(p) === 0 ? p : "/";
+    document.write('<base href="' + base + '">');
+  })();
+</script>
+<link rel="stylesheet" href="assets/css/site.css"></head>
 <body><main class="wrap" style="padding:80px 24px;text-align:center"><h1>Page not found</h1><p class="muted">The page you were looking for has moved or does not exist.</p>
-<p><a class="btn btn-primary" href="/paper-submission-site/">Go to the conference home page</a></p></main></body></html>
+<p><a class="btn btn-primary" href="./">Go to the conference home page</a></p></main></body></html>
