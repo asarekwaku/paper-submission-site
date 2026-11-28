@@ -22,16 +22,16 @@ export function signIn(el, { heading = "Sign in to the student portal", intro = 
     el.innerHTML = `<section class="block"><div class="wrap auth-box">
       <span class="eyebrow">${staff ? "Organizers" : "Student portal"}</span>
       <h1 style="font-size:2rem">${esc(heading)}</h1>
-      <p class="muted">${intro || "Enter your email address. We'll email you a sign-in link. No password needed."}</p>
+      <p class="muted">${intro || "Enter your email address. We'll email you a one-time code. No password needed."}</p>
       <div id="auth-msg" role="alert" aria-live="assertive"></div>
       <form id="f-email" class="card" novalidate>
         <div class="field"><label for="email">Email address</label>
           <input id="email" type="email" autocomplete="email" required inputmode="email"></div>
-        <button class="btn btn-primary" style="width:100%">Email me a sign-in link</button>
+        <button class="btn btn-primary" style="width:100%">Email me a code</button>
       </form>
       <form id="f-code" class="card" hidden novalidate>
-        <p style="margin-top:0">Check your email at <strong id="sent-to"></strong> and open the sign-in link in this browser. If the email shows a code instead, enter it below.</p>
-        <div class="field"><label for="code">One-time code (if your email has one)</label>
+        <p style="margin-top:0">We sent a code to <strong id="sent-to"></strong>. Enter it below, or open the sign-in link in the same email. It can take a minute to arrive; check your spam folder too.</p>
+        <div class="field"><label for="code">One-time code</label>
           <input id="code" class="otp-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required></div>
         <button class="btn btn-primary" style="width:100%">Verify and continue</button>
         <p style="margin:14px 0 0;text-align:center"><button type="button" class="btn-link" id="restart">Use a different email</button></p>

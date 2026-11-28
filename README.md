@@ -51,7 +51,7 @@ Row-level security keeps each student to their own records, and keeps reviewer n
 ### 1. Create the Supabase project
 1. Sign up at [supabase.com](https://supabase.com) and create a project (free plan). Choose the US East region.
 2. Open **SQL Editor** and run the five files in `supabase/migrations/` in order (`0001` to `0005`).
-3. **Authentication → Sign In / Providers → Email:** keep Email enabled. Until custom SMTP is set up (step 6), Supabase sends its default emails, which contain a sign-in link only; the sign-in screen handles that. Once SMTP is set up, templates become editable: add the code to both **Confirm sign up** (first-time authors get this one) and **Magic link or OTP** so people can type it:
+3. **Authentication → Sign In / Providers → Email:** keep Email enabled. Templates can only be edited once custom SMTP is set up (step 6). Then add the code to both **Confirm sign up** (first-time authors get this one) and **Magic link or OTP**:
    ```html
    <h2>Your MATC 2027 sign-in code</h2>
    <p>Enter this code: <strong>{{ .Token }}</strong></p>
