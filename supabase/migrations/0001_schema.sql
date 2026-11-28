@@ -1,11 +1,11 @@
--- Mid-Atlantic Transportation Conference 2027 — abstract portal schema
+-- Mid-Atlantic Transportation Conference 2027 - abstract portal schema
 -- Target: Supabase (Postgres 15+). All writes from browsers go through
 -- SECURITY DEFINER functions below, which enforce windows, ownership and roles
 -- on the server. Direct table access is limited by row-level security.
 
 create extension if not exists pgcrypto;
 
--- ───────────────────────────── Roles ─────────────────────────────
+-- ----------------------------- Roles -----------------------------
 do $$ begin
   create type app_role as enum ('admin','chief_editor','reviewer','track_chair','comms_editor');
 exception when duplicate_object then null; end $$;
@@ -38,7 +38,7 @@ create table if not exists staff_invites (
   primary key (email, role)
 );
 
--- ───────────────────────────── Event configuration ─────────────────────────────
+-- ----------------------------- Event configuration -----------------------------
 create table if not exists event_settings (
   id int primary key default 1 check (id = 1),
   name text not null default 'Mid-Atlantic Transportation Conference 2027',
@@ -131,7 +131,7 @@ create table if not exists sessions (
   published boolean not null default false
 );
 
--- ───────────────────────────── Submissions ─────────────────────────────
+-- ----------------------------- Submissions -----------------------------
 create sequence if not exists submission_ref_seq start 1;
 
 create table if not exists submissions (
@@ -275,7 +275,7 @@ create table if not exists audit_log (
   at timestamptz not null default now()
 );
 
--- ───────────────────────────── Helpers ─────────────────────────────
+-- ----------------------------- Helpers -----------------------------
 create or replace function has_role(r app_role) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from user_roles where user_id = auth.uid() and role = r and active)
@@ -308,9 +308,9 @@ $$;
 -- same Unicode spaces before counting, so client and server agree.
 create or replace function word_count(t text) returns int
 language sql immutable as $$
-  select case when t is null or translate(t, E'              　', '               ') ~ '^[ \t\n\r\f\v]*$' then 0
+  select case when t is null or translate(t, E'\u00a0\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000', '               ') ~ '^[ \t\n\r\f\v]*$' then 0
     else coalesce(array_length(regexp_split_to_array(
-      btrim(translate(t, E'              　', '               '), E' \t\n\r\f\v'),
+      btrim(translate(t, E'\u00a0\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u202f\u205f\u3000', '               '), E' \t\n\r\f\v'),
       E'[ \t\n\r\f\v]+'), 1), 0) end
 $$;
 
@@ -391,7 +391,7 @@ language sql stable security definer set search_path = public as $$
     else 'Under Review' end
 $$;
 
--- ───────────────────────────── New-user trigger ─────────────────────────────
+-- ----------------------------- New-user trigger -----------------------------
 create or replace function handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
@@ -406,7 +406,7 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function handle_new_user();
 
--- ───────────────────────────── Author functions ─────────────────────────────
+-- ----------------------------- Author functions -----------------------------
 create or replace function clean_draft(d jsonb) returns jsonb language sql immutable as $$
   select jsonb_strip_nulls(jsonb_build_object(
     'title', left(btrim(d->>'title'), 400),
@@ -684,7 +684,7 @@ begin
   return r;
 end $$;
 
--- ───────────────────────────── Reviewer functions ─────────────────────────────
+-- ----------------------------- Reviewer functions -----------------------------
 create or replace function packet(p_sub uuid, p_version int, p_blind boolean) returns jsonb
 language sql stable security definer set search_path = public as $$
   select case when p_blind then
@@ -818,7 +818,7 @@ begin
   where id = d.id returning * into d;
   update submissions set review_state = 'sent', updated_at = now() where id = s.id;
 
-  v_label := case d.outcome when 'accepted_oral' then 'Accepted — Oral presentation' when 'accepted_poster' then 'Accepted — Poster presentation'
+  v_label := case d.outcome when 'accepted_oral' then 'Accepted: oral presentation' when 'accepted_poster' then 'Accepted: poster presentation'
                             when 'waitlisted' then 'Waitlisted' else 'Not accepted' end;
   select email into v_to from profiles where id = s.owner;
   v_body := format(E'A decision is available for your abstract %s.\n\nOutcome: %s\n\n%s', s.ref, v_label, d.author_message);
@@ -833,7 +833,7 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
--- ───────────────────────────── Chief Editor ─────────────────────────────
+-- ----------------------------- Chief Editor -----------------------------
 create or replace function ce_queue()
 returns jsonb language sql stable security definer set search_path = public as $$
   select coalesce(jsonb_agg(jsonb_build_object(
@@ -874,7 +874,7 @@ begin
   return jsonb_build_object('ok', true);
 end $$;
 
--- ───────────────────────────── Administration ─────────────────────────────
+-- ----------------------------- Administration -----------------------------
 create or replace function require_admin() returns void language plpgsql stable security definer set search_path = public as $$
 begin
   if not is_admin() then raise exception 'Administrator access (with MFA) required' using errcode = '42501'; end if;
@@ -1071,7 +1071,7 @@ begin
   return jsonb_build_object('ok', true, 'assigned', n);
 end $$;
 
--- ───────────────────────────── Public views ─────────────────────────────
+-- ----------------------------- Public views -----------------------------
 create or replace view public_content as
   select key, title, body_published as body, published_at from content_blocks where body_published is not null;
 
@@ -1081,7 +1081,7 @@ create or replace view public_settings as
          topics_pdf_url, now() as server_now
   from event_settings where id = 1;
 
--- ───────────────────────────── Row-level security ─────────────────────────────
+-- ----------------------------- Row-level security -----------------------------
 alter table profiles enable row level security;
 alter table user_roles enable row level security;
 alter table staff_invites enable row level security;

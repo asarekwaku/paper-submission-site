@@ -50,7 +50,7 @@ Row-level security keeps each student to their own records, and keeps reviewer n
 
 ### 1. Create the Supabase project
 1. Sign up at [supabase.com](https://supabase.com) and create a project (free plan). Choose the US East region.
-2. Open **SQL Editor** and run these three files in order: `supabase/migrations/0001_schema.sql`, `0002_seed.sql`, `0003_storage.sql`.
+2. Open **SQL Editor** and run the four files in `supabase/migrations/` in order (`0001` to `0004`).
 3. **Authentication → Sign In / Providers → Email:** keep Email enabled. Under **Authentication → Emails → Magic Link**, add the code to the template so students can type it:
    ```html
    <h2>Your MATC 2027 sign-in code</h2>
