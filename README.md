@@ -50,7 +50,7 @@ Row-level security keeps each student to their own records, and keeps reviewer n
 
 ### 1. Create the Supabase project
 1. Sign up at [supabase.com](https://supabase.com) and create a project (free plan). Choose the US East region.
-2. Open **SQL Editor** and run the four files in `supabase/migrations/` in order (`0001` to `0004`).
+2. Open **SQL Editor** and run the five files in `supabase/migrations/` in order (`0001` to `0005`).
 3. **Authentication → Sign In / Providers → Email:** keep Email enabled. Until custom SMTP is set up (step 6), Supabase sends its default emails, which contain a sign-in link only; the sign-in screen handles that. Once SMTP is set up, templates become editable: add the code to both **Confirm sign up** (first-time authors get this one) and **Magic link or OTP** so people can type it:
    ```html
    <h2>Your MATC 2027 sign-in code</h2>
@@ -81,7 +81,7 @@ In the repository, open **Settings → Pages** and set **Source** to **GitHub Ac
 ### 4. Add the first administrator
 In the Supabase SQL Editor, run:
 ```sql
-insert into staff_invites (email, role) values ('your.name@umd.edu', 'admin');
+insert into staff_invites (email, role, display_name) values ('your.name@umd.edu', 'admin', 'Your Full Name');
 ```
 Then sign in at `/staff/` with that address and set up two-step verification. Add everyone else under **Team & reviewer pools**. Tick the track boxes next to each reviewer to put them in that track's pool.
 
