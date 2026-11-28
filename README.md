@@ -51,7 +51,7 @@ Row-level security keeps each student to their own records, and keeps reviewer n
 ### 1. Create the Supabase project
 1. Sign up at [supabase.com](https://supabase.com) and create a project (free plan). Choose the US East region.
 2. Open **SQL Editor** and run the four files in `supabase/migrations/` in order (`0001` to `0004`).
-3. **Authentication → Sign In / Providers → Email:** keep Email enabled. Under **Authentication → Emails → Magic Link**, add the code to the template so students can type it:
+3. **Authentication → Sign In / Providers → Email:** keep Email enabled. Until custom SMTP is set up (step 6), Supabase sends its default emails, which contain a sign-in link only; the sign-in screen handles that. Once SMTP is set up, templates become editable: add the code to both **Confirm sign up** (first-time authors get this one) and **Magic link or OTP** so people can type it:
    ```html
    <h2>Your MATC 2027 sign-in code</h2>
    <p>Enter this code: <strong>{{ .Token }}</strong></p>
@@ -59,7 +59,7 @@ Row-level security keeps each student to their own records, and keeps reviewer n
    ```
 4. **Authentication → URL Configuration:** set the Site URL to the site's address (for example `https://matc-2027.vercel.app/`) and add the same URL followed by `**` to the redirect URLs. If the site is live on more than one address (Vercel and GitHub Pages), add a redirect URL for each.
 5. **Authentication → Multi-Factor:** make sure TOTP is enabled (administrators need it).
-6. Supabase's built-in email sender is limited to a few messages per hour. Before launch, set up custom SMTP under **Project Settings → Authentication → SMTP**. Resend's free tier works; use the conference mailbox domain once it is approved.
+6. Supabase's built-in email sender is limited to a few messages per hour. Before launch, set up custom SMTP under **Project Settings → Authentication → SMTP**. Resend's free tier works, but it only delivers to other people once you send from a domain you have verified in Resend (for example the conference mailbox domain once it is approved). Without SMTP the built-in sender is fine for testing.
 
 ### 2. Connect the website
 Copy **Project URL** and the **anon public key** from **Project Settings → API** into `assets/js/config.js`. The anon key is meant to be public, because every table is protected on the server.

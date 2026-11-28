@@ -183,7 +183,7 @@ function call({ settings: s, tracks, milestones, content }) {
 
       <h2 id="how">How to submit</h2>
       <ol>
-        <li><strong>Sign in</strong> to the student portal with your email address. We send a one-time code; no password is needed.</li>
+        <li><strong>Sign in</strong> to the student portal with your email address. We email you a sign-in link; no password is needed.</li>
         <li><strong>Create one entry per abstract.</strong> Enter the title, authors and affiliations in order, the presenting student, the faculty advisor, student status, primary track, optional secondary topic and the abstract text.</li>
         <li><strong>Save a draft</strong> at any time and return to it before the deadline.</li>
         <li><strong>Preview and submit.</strong> You will receive a reference number, a receipt and a confirmation email.</li>
