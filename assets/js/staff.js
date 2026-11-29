@@ -82,7 +82,7 @@ function mfa(main, s) {
 
 // ── Shell ──
 const TABS = [
-  ["reviews", "My assigned papers", () => roles.has("reviewer")],
+  ["reviews", "Reviews", () => roles.has("reviewer")],
   ["status", "Status board", () => ["reviewer", "chief_editor", "track_chair"].some((r) => roles.has(r)) || (roles.has("admin") && ME.admin_ok)],
   ["submissions", "Submissions", () => (roles.has("admin") && ME.admin_ok) || roles.has("track_chair")],
   ["approvals", "Chief Editor decisions", () => roles.has("chief_editor")],
@@ -442,7 +442,7 @@ async function reviews(pane) {
   openAssignment = null;
   const today = new Date().toISOString().slice(0, 10);
   let mode = todo.length ? "todo" : "all";
-  pane.innerHTML = `<h1 style="font-size:1.9rem">My assigned papers</h1>
+  pane.innerHTML = `<h1 style="font-size:1.9rem">Reviews</h1>
     <p class="muted">These are the papers assigned to you. Open one to read the abstract and the author's paper, write your review, and recommend Accept or Reject. Your review goes to the Chief Editor, who makes the final decision.</p>
     <div class="kpis"><div class="kpi"><b>${list.length}</b><span>Assigned to you</span></div>
       <div class="kpi"><b>${todo.length}</b><span>To review</span></div>
@@ -475,7 +475,7 @@ async function reviews(pane) {
 }
 
 function reviewPaper(pane, a) {
-  pane.innerHTML = `<p style="margin:0 0 12px"><button class="btn-link" id="back">← Back to my assigned papers</button></p>
+  pane.innerHTML = `<p style="margin:0 0 12px"><button class="btn-link" id="back">← Back to Reviews</button></p>
     <h1 style="font-size:1.6rem;margin-bottom:4px">${esc(a.ref)}</h1><div id="rv"></div>`;
   $("#back").addEventListener("click", () => { openAssignment = null; go("reviews"); });
   reviewForm(a, $("#rv"));
