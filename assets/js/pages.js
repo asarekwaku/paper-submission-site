@@ -7,12 +7,12 @@ const $ = (s) => document.querySelector(s);
 export async function page(name) {
   header(name + ".html");
   const data = await loadPublic();
-  const fn = { index: home, call, program, speakers, presenters, venue }[name];
+  const fn = { index: home, call, program, speakers, presenters, venue, privacy }[name];
   await fn(data);
   footer(data.settings);
   document.title = `${titleFor(name)} · ${data.settings.short_name || "MATC 2027"}`;
 }
-const titleFor = (n) => ({ index: "Home", call: "Call for Abstracts", program: "Program", speakers: "Speakers", presenters: "Presenter Information", venue: "Venue & Contact" }[n]);
+const titleFor = (n) => ({ index: "Home", call: "Call for Abstracts", program: "Program", speakers: "Speakers", presenters: "Presenter Information", venue: "Venue & Contact", privacy: "Privacy" }[n]);
 
 // Free photos from Unsplash (Unsplash License: free to use, no attribution required).
 // Served from Unsplash's image CDN at the size each slot needs.
@@ -295,5 +295,31 @@ function venue({ settings: s, content }) {
       </dl>
       <p class="muted" style="margin:16px 0 0;font-size:.9rem;padding-top:12px;border-top:1px solid var(--line)">Questions about a specific abstract? Include your reference number (for example MATC27-0001).</p>
     </aside>
+  </div></section>`;
+}
+
+// ── Privacy ──
+function privacy({ settings: s }) {
+  const contact = s.mailbox ? `<a href="mailto:${esc(s.mailbox)}">${esc(s.mailbox)}</a>` : "the organizing committee through the Venue &amp; Contact page";
+  $("#main").innerHTML = `
+  <section class="block"><div class="wrap narrow prose">
+    <h1>Privacy</h1>
+    <p>This page explains what the ${esc(s.name)} website collects, why, and who can see it.</p>
+    <h2>What we collect</h2>
+    <ul>
+      <li><strong>Your email address</strong>, to sign you in and to send sign-in codes and conference notices.</li>
+      <li><strong>Your name</strong>, if you sign in with Google or add it yourself. Google sign-in shares only your name, email address and profile picture; we do not receive your password or any other Google data.</li>
+      <li><strong>What you submit</strong>: abstract text, authors, affiliations, track, any PDF you upload, and the history of changes.</li>
+      <li><strong>Review records</strong>: reviewer scores, notes and decisions about your abstract.</li>
+    </ul>
+    <p>The site does not use advertising or tracking cookies. Your browser stores a sign-in session so you stay signed in.</p>
+    <h2>Who can see it</h2>
+    <p>Your submissions are visible only to you and the organizers who handle them: administrators, the reviewer assigned to your abstract, the Chief Editor and the chair of your track. Reviewer notes stay private to the review team. Titles and presenter names of accepted abstracts appear on the public program only after the committee publishes it.</p>
+    <h2>Where it is stored</h2>
+    <p>Data is stored by Supabase in the United States. The website is served by Vercel, and email is sent through Resend. We do not sell or share your information with anyone else.</p>
+    <h2>How long we keep it</h2>
+    <p>We keep submissions and review records for running the conference and for its records afterwards. You can ask us to delete your account and submissions at any time.</p>
+    <h2>Contact</h2>
+    <p>For questions or deletion requests, contact ${contact}.</p>
   </div></section>`;
 }

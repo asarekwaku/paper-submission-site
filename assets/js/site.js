@@ -143,7 +143,7 @@ export function footer(settings = D.SETTINGS) {
         <li><a href="${url("staff/index.html")}">Organizer sign-in</a></li>
       </ul></div>
     </div>
-    <div class="legal"><span>All times are Eastern Time (America/New_York). Dates are subject to committee confirmation.</span><span>Organized by students and faculty at the University of Maryland. Photos from <a href="https://unsplash.com" rel="noopener">Unsplash</a>.</span></div>
+    <div class="legal"><span>All times are Eastern Time (America/New_York). Dates are subject to committee confirmation.</span><span>Organized by students and faculty at the University of Maryland. Photos from <a href="https://unsplash.com" rel="noopener">Unsplash</a>. <a href="${url("privacy.html")}">Privacy</a></span></div>
   </div>`;
   document.body.append(f);
 }

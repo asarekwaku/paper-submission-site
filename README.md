@@ -50,7 +50,7 @@ Row-level security keeps each student to their own records, and keeps reviewer n
 
 ### 1. Create the Supabase project
 1. Sign up at [supabase.com](https://supabase.com) and create a project (free plan). Choose the US East region.
-2. Open **SQL Editor** and run the five files in `supabase/migrations/` in order (`0001` to `0005`).
+2. Open **SQL Editor** and run the six files in `supabase/migrations/` in order (`0001` to `0006`).
 3. **Authentication → Sign In / Providers → Email:** keep Email enabled. Templates can only be edited once custom SMTP is set up (step 6). Then put the code, and no link, in both **Confirm sign up** (first-time authors get this one) and **Magic link or OTP**. University mail systems (Microsoft Safe Links, Cisco) open every link in incoming mail to scan it; a sign-in link shares its one-time key with the code, so the scanner would use the code up before the student can type it.
    ```html
    <h2>Sign in to MATC 2027</h2>
@@ -93,6 +93,23 @@ Submissions, assignments, approvals and decisions add messages to the `notificat
 2. Deploy the function with the Supabase CLI: `supabase functions deploy send-notifications --no-verify-jwt`.
 3. Set its secrets: `supabase secrets set RESEND_API_KEY=... MAIL_FROM="MATC 2027 <noreply@your-domain>" CRON_SECRET=<random string>`.
 4. In GitHub, add repository secrets `NOTIFY_URL` (`https://<project>.supabase.co/functions/v1/send-notifications`) and `CRON_SECRET`, plus a repository variable `NOTIFICATIONS_ENABLED=true`. The workflow sends queued mail every 10 minutes and retries failures up to 5 times without duplicating messages.
+
+### 6. Sign in with Google and Microsoft (optional)
+The sign-in screens show **Continue with Google** and **Continue with Microsoft** only for providers switched on in Supabase, so nothing appears until a provider is set up. Every provider uses the same Supabase callback URL:
+`https://xccmwrplobfosteneqzx.supabase.co/auth/v1/callback`
+
+**Google** ([Google Cloud Console](https://console.cloud.google.com/))
+1. Create a project (for example `MATC 2027`). Under **APIs & Services → OAuth consent screen**, choose **External**, app name `MATC 2027`, your support email, authorized domain `matc2027.com`. Scopes: only `openid`, `email` and `profile`. Click **Publish app** so it is not limited to test users.
+2. **APIs & Services → Credentials → Create credentials → OAuth client ID**, type **Web application**. Authorized JavaScript origin `https://matc2027.com`; authorized redirect URI the Supabase callback URL above.
+3. In Supabase, **Authentication → Sign In / Providers → Google**: enable it and paste the client ID and client secret.
+
+**Microsoft** ([Microsoft Entra admin center](https://entra.microsoft.com/))
+1. **App registrations → New registration**, name `MATC 2027`. Supported account types: **Accounts in any organizational directory and personal Microsoft accounts**. Redirect URI: platform **Web**, the Supabase callback URL above.
+2. **Token configuration → Add optional claim → ID → `xms_edov`** (tells Supabase whether the email is verified). Accept the prompt to add the Microsoft Graph `email` permission.
+3. **Certificates & secrets → New client secret**; copy the secret *value*. Copy the **Application (client) ID** from the Overview page.
+4. In Supabase, **Authentication → Sign In / Providers → Azure (Microsoft)**: enable it, paste the client ID and secret, and leave the tenant URL empty (any organization).
+
+Some universities block students from approving outside apps; they then see "Need admin approval" and can use a one-time code instead, or the university's IT can approve the app. Staff invites are applied only once a provider confirms the email address (`0006_invites_need_confirmed_email.sql`), so an account that merely claims an invited address never receives the role.
 
 ## Before launch: committee decisions
 Everything below can be changed in **Website content → Event & dates** without code:

@@ -1,5 +1,26 @@
 // Passwordless sign-in (email one-time code or magic link) via Supabase Auth.
 import { db, esc, configured, url } from "./site.js";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
+
+// Google and Microsoft buttons appear only for providers switched on in Supabase
+// (Authentication -> Sign In / Providers), so the page is safe before setup.
+const PROVIDERS = [
+  { id: "google", label: "Continue with Google", icon: `<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.8 6C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.5 5.8c4.4-4 6.8-10 6.8-17.1z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-2.9-.8-4.7s.3-3.3.8-4.7l-7.8-6C1 16.5 0 20.1 0 24s1 7.5 2.6 10.7l7.8-6z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6C6.6 42.6 14.6 48 24 48z"/></svg>` },
+  { id: "azure", label: "Continue with Microsoft", scopes: "email", icon: `<svg width="18" height="18" viewBox="0 0 21 21" aria-hidden="true"><path fill="#F25022" d="M1 1h9v9H1z"/><path fill="#7FBA00" d="M11 1h9v9h-9z"/><path fill="#00A4EF" d="M1 11h9v9H1z"/><path fill="#FFB900" d="M11 11h9v9h-9z"/></svg>` },
+];
+let enabledProviders;
+function providersOn() {
+  enabledProviders ??= fetch(`${SUPABASE_URL}/auth/v1/settings`, { headers: { apikey: SUPABASE_ANON_KEY } })
+    .then((r) => (r.ok ? r.json() : {})).then((j) => j.external || {}).catch(() => ({}));
+  return enabledProviders;
+}
+// An error the provider sent back (for example a cancelled sign-in or a blocked account).
+function oauthError() {
+  const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.slice(1));
+  const msg = q.get("error_description") || h.get("error_description");
+  if (msg) history.replaceState(null, "", location.pathname);
+  return msg ? msg.replace(/\+/g, " ") : "";
+}
 
 export async function session() {
   const c = await db();
@@ -24,6 +45,10 @@ export function signIn(el, { heading = "Sign in to the student portal", intro = 
       <h1 style="font-size:2rem">${esc(heading)}</h1>
       <p class="muted">${intro || "Enter your email address. We'll email you a one-time code. No password needed."}</p>
       <div id="auth-msg" role="alert" aria-live="assertive"></div>
+      <div id="oauth" class="oauth" hidden>
+        <div class="oauth-buttons"></div>
+        <p class="oauth-or"><span>or use a one-time code</span></p>
+      </div>
       <form id="f-email" class="card" novalidate>
         <div class="field"><label for="email">Email address</label>
           <input id="email" type="email" autocomplete="email" required inputmode="email"></div>
@@ -42,6 +67,22 @@ export function signIn(el, { heading = "Sign in to the student portal", intro = 
     const fe = el.querySelector("#f-email"), fc = el.querySelector("#f-code");
     let email = "";
     const show = (html, kind = "error") => (msg.innerHTML = html ? `<div class="alert alert-${kind}">${html}</div>` : "");
+    const err = oauthError();
+    if (err) show(`Sign-in did not finish: ${esc(err)}. Try again, or use a one-time code.`);
+    providersOn().then((on) => {
+      const list = PROVIDERS.filter((p) => on[p.id]);
+      if (!list.length) return;
+      const box = el.querySelector("#oauth");
+      box.querySelector(".oauth-buttons").innerHTML = list.map((p) =>
+        `<button type="button" class="btn btn-ghost btn-oauth" data-provider="${p.id}">${p.icon}<span>${esc(p.label)}</span></button>`).join("");
+      box.hidden = false;
+      box.querySelectorAll("[data-provider]").forEach((b) => b.addEventListener("click", async () => {
+        const p = PROVIDERS.find((x) => x.id === b.dataset.provider);
+        b.disabled = true;
+        const { error } = await c.auth.signInWithOAuth({ provider: p.id, options: { redirectTo: location.origin + location.pathname, scopes: p.scopes } });
+        if (error) { b.disabled = false; show(esc(error.message)); }
+      }));
+    });
     fe.addEventListener("submit", async (e) => {
       e.preventDefault();
       email = fe.email.value.trim().toLowerCase();
