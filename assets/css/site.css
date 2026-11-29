@@ -8,7 +8,6 @@
   --blue: #1f3a5f;          /* navy: header, headings, primary buttons */
   --blue-dark: #142842;
   --blue-tint: #edf2f7;
-  --red: #b3261e;           /* top header banner */
   --teal: #2b6f7d;          /* dates band, banner tint */
   --teal-dark: #1f5560;
   --gold: #e6b34a;          /* deadline box */
@@ -61,14 +60,14 @@ p { margin: 0 0 1em; }
 .skip:focus { left: 8px; }
 
 /* ── Header ── */
-.site-header { background: var(--red); color: #fff; position: sticky; top: 0; z-index: 50; }
+.site-header { background: var(--blue); color: #fff; position: sticky; top: 0; z-index: 50; }
 .site-header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 72px; }
 .brand { display: flex; align-items: center; gap: 12px; color: #fff; text-decoration: none; }
 .brand:hover { color: #fff; text-decoration: none; }
 .brand-mark { display: none; }
 .brand-text { line-height: 1.25; white-space: nowrap; }
 .brand-text strong { display: block; font-family: var(--serif); font-size: 1.05rem; font-weight: 600; }
-.brand-text span { font-size: .8rem; color: #f6dcda; }
+.brand-text span { font-size: .8rem; color: #c9d5e4; }
 .nav { display: flex; align-items: center; gap: 2px; }
 .nav a { white-space: nowrap; color: #e3eaf3; text-decoration: none; font-size: .9rem; font-weight: 500; padding: 8px 10px; border-radius: 6px; }
 .nav a:hover { color: #fff; background: rgba(255, 255, 255, .1); }
@@ -79,7 +78,7 @@ p { margin: 0 0 1em; }
 .nav-toggle { display: none; background: none; border: 1px solid rgba(255,255,255,.4); color: #fff; border-radius: 999px; padding: 6px 14px; font: 500 .9rem var(--sans); }
 @media (max-width: 1080px) {
   .nav-toggle { display: inline-block; }
-  .nav { display: none; position: absolute; top: 72px; left: 0; right: 0; background: var(--red); flex-direction: column; align-items: stretch; padding: 8px 24px 20px; }
+  .nav { display: none; position: absolute; top: 72px; left: 0; right: 0; background: var(--blue); flex-direction: column; align-items: stretch; padding: 8px 24px 20px; }
   .nav.open { display: flex; }
   .nav a[aria-current="page"] { box-shadow: inset 3px 0 0 var(--gold); border-radius: 0; }
   .nav .btn { margin: 10px 0 0; text-align: center; }
