@@ -51,11 +51,13 @@ Row-level security keeps each student to their own records, and keeps reviewer n
 ### 1. Create the Supabase project
 1. Sign up at [supabase.com](https://supabase.com) and create a project (free plan). Choose the US East region.
 2. Open **SQL Editor** and run the five files in `supabase/migrations/` in order (`0001` to `0005`).
-3. **Authentication → Sign In / Providers → Email:** keep Email enabled. Templates can only be edited once custom SMTP is set up (step 6). Then add the code to both **Confirm sign up** (first-time authors get this one) and **Magic link or OTP**:
+3. **Authentication → Sign In / Providers → Email:** keep Email enabled. Templates can only be edited once custom SMTP is set up (step 6). Then put the code, and no link, in both **Confirm sign up** (first-time authors get this one) and **Magic link or OTP**. University mail systems (Microsoft Safe Links, Cisco) open every link in incoming mail to scan it; a sign-in link shares its one-time key with the code, so the scanner would use the code up before the student can type it.
    ```html
-   <h2>Your MATC 2027 sign-in code</h2>
-   <p>Enter this code: <strong>{{ .Token }}</strong></p>
-   <p>Or <a href="{{ .ConfirmationURL }}">sign in with this link</a>.</p>
+   <h2>Sign in to MATC 2027</h2>
+   <p>Your one-time code is:</p>
+   <p style="font-size:28px;font-weight:bold;letter-spacing:4px">{{ .Token }}</p>
+   <p>Type this code on the sign-in page where you requested it. It expires in 1 hour and works once.</p>
+   <p>If you did not ask to sign in, you can ignore this email.</p>
    ```
 4. **Authentication → URL Configuration:** set the Site URL to the site's address (for example `https://matc-2027.vercel.app/`) and add the same URL followed by `**` to the redirect URLs. If the site is live on more than one address (Vercel and GitHub Pages), add a redirect URL for each.
 5. **Authentication → Multi-Factor:** make sure TOTP is enabled (administrators need it).

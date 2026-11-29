@@ -30,7 +30,7 @@ export function signIn(el, { heading = "Sign in to the student portal", intro = 
         <button class="btn btn-primary" style="width:100%">Email me a code</button>
       </form>
       <form id="f-code" class="card" hidden novalidate>
-        <p style="margin-top:0">We sent a code to <strong id="sent-to"></strong>. Enter it below, or open the sign-in link in the same email. It can take a minute to arrive; check your spam folder too.</p>
+        <p style="margin-top:0">We sent a code to <strong id="sent-to"></strong>. Enter it below. It can take a few minutes to arrive; check your junk or spam folder too.</p>
         <div class="field"><label for="code">One-time code</label>
           <input id="code" class="otp-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required></div>
         <button class="btn btn-primary" style="width:100%">Verify and continue</button>
