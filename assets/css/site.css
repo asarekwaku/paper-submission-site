@@ -374,6 +374,7 @@ dialog .dlg-foot { padding: 14px 28px; border-top: 1px solid var(--line); displa
 .btn-oauth { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 10px; background: #fff; color: var(--ink); border-color: var(--line-strong); }
 .btn-oauth:hover { background: #f4f6f9; color: var(--ink); }
 .btn-oauth svg { flex: none; }
+.gis-slot { display: flex; justify-content: center; min-height: 44px; }
 .oauth-or { display: flex; align-items: center; gap: 12px; margin: 18px 0; color: var(--muted); font-size: .88rem; }
 .oauth-or::before, .oauth-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 .otp-input { font-weight: 600 !important; font-size: 1.4rem !important; letter-spacing: .3em; text-align: center; }

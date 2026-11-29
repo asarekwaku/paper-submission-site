@@ -1,6 +1,8 @@
-// Passwordless sign-in (email one-time code or magic link) via Supabase Auth.
+// Passwordless sign-in via Supabase Auth: email one-time code, Google, or Microsoft.
 import { db, esc, configured, url } from "./site.js";
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
+import * as CFG from "./config.js";
+const { SUPABASE_URL, SUPABASE_ANON_KEY } = CFG;
+const GOOGLE_CLIENT_ID = CFG.GOOGLE_CLIENT_ID || "";
 
 // Google and Microsoft buttons appear only for providers switched on in Supabase
 // (Authentication -> Sign In / Providers), so the page is safe before setup.
@@ -14,6 +16,43 @@ function providersOn() {
     .then((r) => (r.ok ? r.json() : {})).then((j) => j.external || {}).catch(() => ({}));
   return enabledProviders;
 }
+// Google's own sign-in button (Google Identity Services). Google hands the page a
+// signed ID token, which Supabase checks against the nonce, so the user never
+// visits the Supabase address and Google's screen names this site.
+let gisScript;
+function loadGis() {
+  gisScript ??= new Promise((ok, fail) => {
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client"; s.async = true;
+    s.onload = () => ok(window.google); s.onerror = () => { gisScript = null; fail(new Error("Google sign-in could not load.")); };
+    document.head.append(s);
+  });
+  return gisScript;
+}
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function googleButton(c, slot, show) {
+  const google = await loadGis();
+  const nonce = crypto.randomUUID() + crypto.randomUUID();
+  google.accounts.id.initialize({
+    client_id: GOOGLE_CLIENT_ID,
+    nonce: await sha256Hex(nonce),
+    use_fedcm_for_prompt: true,
+    callback: async ({ credential }) => {
+      show("");
+      const { error } = await c.auth.signInWithIdToken({ provider: "google", token: credential, nonce });
+      if (error) show(`Google sign-in did not finish: ${esc(error.message)}. Try again, or use a one-time code.`);
+    },
+  });
+  google.accounts.id.renderButton(slot, {
+    type: "standard", theme: "outline", size: "large", text: "continue_with", shape: "pill",
+    logo_alignment: "center", width: Math.min(400, Math.max(200, slot.clientWidth || 320)),
+  });
+  google.accounts.id.prompt();
+}
+
 // An error the provider sent back (for example a cancelled sign-in or a blocked account).
 function oauthError() {
   const q = new URLSearchParams(location.search), h = new URLSearchParams(location.hash.slice(1));
@@ -69,19 +108,28 @@ export function signIn(el, { heading = "Sign in to the student portal", intro = 
     const show = (html, kind = "error") => (msg.innerHTML = html ? `<div class="alert alert-${kind}">${html}</div>` : "");
     const err = oauthError();
     if (err) show(`Sign-in did not finish: ${esc(err)}. Try again, or use a one-time code.`);
+    const wire = (b) => b.addEventListener("click", async () => {
+      const p = PROVIDERS.find((x) => x.id === b.dataset.provider);
+      b.disabled = true;
+      const { error } = await c.auth.signInWithOAuth({ provider: p.id, options: { redirectTo: location.origin + location.pathname, scopes: p.scopes } });
+      if (error) { b.disabled = false; show(esc(error.message)); }
+    });
     providersOn().then((on) => {
       const list = PROVIDERS.filter((p) => on[p.id]);
       if (!list.length) return;
       const box = el.querySelector("#oauth");
-      box.querySelector(".oauth-buttons").innerHTML = list.map((p) =>
-        `<button type="button" class="btn btn-ghost btn-oauth" data-provider="${p.id}">${p.icon}<span>${esc(p.label)}</span></button>`).join("");
+      const gis = GOOGLE_CLIENT_ID && on.google;
+      box.querySelector(".oauth-buttons").innerHTML = list.map((p) => gis && p.id === "google"
+        ? `<div class="gis-slot" id="gis-slot"></div>`
+        : `<button type="button" class="btn btn-ghost btn-oauth" data-provider="${p.id}">${p.icon}<span>${esc(p.label)}</span></button>`).join("");
       box.hidden = false;
-      box.querySelectorAll("[data-provider]").forEach((b) => b.addEventListener("click", async () => {
-        const p = PROVIDERS.find((x) => x.id === b.dataset.provider);
-        b.disabled = true;
-        const { error } = await c.auth.signInWithOAuth({ provider: p.id, options: { redirectTo: location.origin + location.pathname, scopes: p.scopes } });
-        if (error) { b.disabled = false; show(esc(error.message)); }
-      }));
+      if (gis) googleButton(c, box.querySelector("#gis-slot"), show).catch(() => {
+        // Google's script is blocked (for example by a content blocker): fall back to the redirect button.
+        const p = PROVIDERS[0];
+        box.querySelector("#gis-slot").outerHTML = `<button type="button" class="btn btn-ghost btn-oauth" data-provider="google">${p.icon}<span>${esc(p.label)}</span></button>`;
+        wire(box.querySelector('[data-provider="google"]'));
+      });
+      box.querySelectorAll("[data-provider]").forEach(wire);
     });
     fe.addEventListener("submit", async (e) => {
       e.preventDefault();

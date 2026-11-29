@@ -102,6 +102,7 @@ The sign-in screens show **Continue with Google** and **Continue with Microsoft*
 1. Create a project (for example `MATC 2027`). Under **APIs & Services → OAuth consent screen**, choose **External**, app name `MATC 2027`, your support email, authorized domain `matc2027.com`. Scopes: only `openid`, `email` and `profile`. Click **Publish app** so it is not limited to test users.
 2. **APIs & Services → Credentials → Create credentials → OAuth client ID**, type **Web application**. Authorized JavaScript origin `https://matc2027.com`; authorized redirect URI the Supabase callback URL above.
 3. In Supabase, **Authentication → Sign In / Providers → Google**: enable it and paste the client ID and client secret.
+4. Put the client ID in `GOOGLE_CLIENT_ID` in `assets/js/config.js`. The site then uses Google's own sign-in button, which signs in on the site itself, so Google's screen says "continue to matc2027.com" rather than the Supabase address. To test locally, add `http://localhost` and `http://localhost:<port>` to the client's JavaScript origins. With `GOOGLE_CLIENT_ID` empty, the button falls back to the Supabase redirect.
 
 **Microsoft** ([Microsoft Entra admin center](https://entra.microsoft.com/))
 1. **App registrations → New registration**, name `MATC 2027`. Supported account types: **Accounts in any organizational directory and personal Microsoft accounts**. Redirect URI: platform **Web**, the Supabase callback URL above.
