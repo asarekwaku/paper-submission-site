@@ -110,7 +110,7 @@ export function header(active) {
     <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
     <nav class="nav" id="site-nav" aria-label="Main">
       ${NAV.map(([href, label]) => `<a href="${url(href)}" ${active === href ? 'aria-current="page"' : ""}>${label}</a>`).join("")}
-      <a class="btn btn-primary btn-sm" href="${url("portal/index.html")}">Student portal</a>
+      <a class="btn btn-primary btn-sm" href="${url("portal/index.html")}">Student Portal</a>
     </nav>
   </div>`;
   document.body.prepend(h);

@@ -20,7 +20,7 @@ export function signIn(el, { heading = "Sign in to the student portal", intro = 
     const c = await db();
     if (!c) return notConfigured(el);
     el.innerHTML = `<section class="block"><div class="wrap auth-box">
-      <span class="eyebrow">${staff ? "Organizers" : "Student portal"}</span>
+      <span class="eyebrow">${staff ? "Organizers" : "Student Portal"}</span>
       <h1 style="font-size:2rem">${esc(heading)}</h1>
       <p class="muted">${intro || "Enter your email address. We'll email you a one-time code. No password needed."}</p>
       <div id="auth-msg" role="alert" aria-live="assertive"></div>

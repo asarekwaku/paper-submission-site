@@ -38,7 +38,7 @@ export async function portal(view) {
 
 const bar = (s, title, sub = "") => `
   <div class="page-hero"><div class="wrap" style="display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap">
-    <div><span class="eyebrow">Student portal</span><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ""}</div>
+    <div><span class="eyebrow">Student Portal</span><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ""}</div>
     <div class="who-box">Signed in as <strong>${esc(s.user.email)}</strong><br>
       <button class="btn-link" id="signout">Sign out</button></div>
   </div></div>`;
