@@ -9,7 +9,7 @@ const main = () => $("#main");
 const qs = new URLSearchParams(location.search);
 const STATUS = { undergraduate: "Undergraduate", masters: "Master's", doctoral: "Doctoral" };
 const OUTCOME = {
-  accepted_oral: "Accepted — Oral presentation", accepted_poster: "Accepted — Poster presentation",
+  accepted: "Accepted", accepted_oral: "Accepted — Oral presentation", accepted_poster: "Accepted — Poster presentation",
   waitlisted: "Waitlisted", declined: "Not accepted",
 };
 
@@ -338,7 +338,7 @@ async function detail({ settings, tracks }, s) {
   const clar = r.clarifications.find((c) => !c.responded_at);
   const dec = r.decision;
   const justSubmitted = qs.get("submitted") === "1";
-  const accepted = dec && ["accepted_oral", "accepted_poster"].includes(dec.outcome);
+  const accepted = dec && ["accepted", "accepted_oral", "accepted_poster"].includes(dec.outcome);
   const canRespond = accepted && !dec.response && (!dec.confirm_deadline || Date.now() < new Date(dec.confirm_deadline));
 
   main().innerHTML = bar(s, esc(content.title || "Untitled draft"), r.ref ? `Reference <span class="mono">${esc(r.ref)}</span>` : "Draft — not yet submitted") + `
