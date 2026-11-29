@@ -82,9 +82,9 @@ function mfa(main, s) {
 
 // ── Shell ──
 const TABS = [
+  ["reviews", "My assigned papers", () => roles.has("reviewer")],
   ["status", "Status board", () => ["reviewer", "chief_editor", "track_chair"].some((r) => roles.has(r)) || (roles.has("admin") && ME.admin_ok)],
   ["submissions", "Submissions", () => (roles.has("admin") && ME.admin_ok) || roles.has("track_chair")],
-  ["reviews", "My reviews", () => roles.has("reviewer")],
   ["approvals", "Chief Editor decisions", () => roles.has("chief_editor")],
   ["content", "Website content", () => roles.has("comms_editor") || (roles.has("admin") && ME.admin_ok)],
   ["team", "Team & reviewer pools", () => roles.has("admin") && ME.admin_ok],
@@ -419,24 +419,67 @@ const openAttachment = guard(async (path) => {
 });
 
 // ───────────── Reviewer ─────────────
+// The paper a reviewer has open, so saving a draft brings them back to it.
+let openAssignment = null;
+
+function myStatus(a) {
+  const d = a.decision || {};
+  if (["approved", "sent"].includes(d.state)) return [`Decided: ${OUTCOME[d.outcome] || d.outcome}`, isAcc(d.outcome) ? "badge-yes" : "badge-no"];
+  if (d.state === "awaiting_ce") return ["Submitted, with Chief Editor", ""];
+  if (d.state === "changes_requested") return ["Sent back to you", "badge-no"];
+  if (d.state === "draft") return ["Draft saved", ""];
+  return ["Not started", ""];
+}
+const isTodo = (a) => !a.decision || ["draft", "changes_requested"].includes(a.decision.state);
+
 async function reviews(pane) {
   const list = await rpc("reviewer_queue");
   const st = (a) => a.decision?.state;
-  const todo = list.filter((a) => !a.decision || ["draft", "changes_requested"].includes(st(a))).length;
-  count("reviews", todo);
-  pane.innerHTML = `<h1 style="font-size:1.9rem">My reviews</h1>
-    <p class="muted">Read each abstract, write your review, and recommend Accept or Reject. Your review goes to the Chief Editor, who makes the final decision.</p>
-    <div class="kpis"><div class="kpi"><b>${todo}</b><span>To review</span></div>
+  const todo = list.filter(isTodo);
+  count("reviews", todo.length);
+  const current = list.find((a) => a.assignment_id === openAssignment);
+  if (current) return reviewPaper(pane, current);
+  openAssignment = null;
+  const today = new Date().toISOString().slice(0, 10);
+  let mode = todo.length ? "todo" : "all";
+  pane.innerHTML = `<h1 style="font-size:1.9rem">My assigned papers</h1>
+    <p class="muted">These are the papers assigned to you. Open one to read the abstract and the author's paper, write your review, and recommend Accept or Reject. Your review goes to the Chief Editor, who makes the final decision.</p>
+    <div class="kpis"><div class="kpi"><b>${list.length}</b><span>Assigned to you</span></div>
+      <div class="kpi"><b>${todo.length}</b><span>To review</span></div>
       <div class="kpi"><b>${list.filter((a) => st(a) === "awaiting_ce").length}</b><span>With Chief Editor</span></div>
       <div class="kpi"><b>${list.filter((a) => ["approved", "sent"].includes(st(a))).length}</b><span>Decided</span></div></div>
-    ${list.length ? `<div class="toolbar"><select id="pick" aria-label="Assignment" style="min-width:320px">${list.map((a, i) => `<option value="${i}">${esc(a.ref)} — ${esc(a.packet.title).slice(0, 70)} [${st(a) ? STATE[st(a)] || st(a) : "To review"}]</option>`).join("")}</select></div>
-      <div id="rv"></div>` : `<div class="card empty">No abstracts are assigned to you right now.</div>`}`;
+    ${list.length ? `<div class="toolbar" aria-label="Show">
+        <button class="btn btn-sm" data-mode="todo">To review (${todo.length})</button>
+        <button class="btn btn-sm" data-mode="all">All assigned (${list.length})</button></div>
+      <div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Due</th><th>Status</th><th></th></tr></thead><tbody id="ap"></tbody></table></div>`
+      : `<div class="card empty">No papers are assigned to you right now. When an administrator assigns one, it will appear here and you'll get an email.</div>`}`;
   if (!list.length) return;
-  const sel = $("#pick");
-  const show = () => reviewForm(list[+sel.value], $("#rv"));
-  sel.addEventListener("change", show);
-  const first = list.findIndex((a) => !a.decision || ["draft", "changes_requested"].includes(st(a)));
-  sel.value = String(Math.max(0, first)); show();
+  const draw = () => {
+    $$("[data-mode]", pane).forEach((b) => (b.className = `btn btn-sm ${b.dataset.mode === mode ? "btn-dark" : "btn-ghost"}`));
+    const rows = mode === "todo" ? todo : list;
+    $("#ap").innerHTML = rows.map((a) => {
+      const [label, cls] = myStatus(a), late = isTodo(a) && a.due_date && a.due_date < today;
+      return `<tr class="clickable" data-a="${a.assignment_id}" tabindex="0">
+        <td class="mono">${esc(a.ref)}</td><td>${esc(a.packet.title)}</td>
+        <td>${a.packet.track_id ? `<span class="chip ${trackClass(a.packet.track_id)}"><span class="dot"></span>T${a.packet.track_id}</span>` : esc(a.packet.track_name || "")}</td>
+        <td>${esc(a.due_date || "—")}${late ? ` <span class="badge-no">overdue</span>` : ""}</td>
+        <td><span class="${cls}">${esc(label)}</span></td>
+        <td><button class="btn btn-sm ${isTodo(a) ? "btn-primary" : "btn-ghost"}" data-a="${a.assignment_id}">${isTodo(a) ? (st(a) ? "Continue" : "Start review") : "Open"}</button></td></tr>`;
+    }).join("") || `<tr><td colspan="6" class="empty">Nothing left to review. Switch to "All assigned" to see your finished reviews.</td></tr>`;
+  };
+  $$("[data-mode]", pane).forEach((b) => b.addEventListener("click", () => { mode = b.dataset.mode; draw(); }));
+  const open = (id) => { openAssignment = id; reviewPaper(pane, list.find((a) => a.assignment_id === id)); };
+  $("#ap").addEventListener("click", (e) => { const t = e.target.closest("[data-a]"); if (t) open(t.dataset.a); });
+  $("#ap").addEventListener("keydown", (e) => { const t = e.target.closest("tr[data-a]"); if (t && e.key === "Enter") open(t.dataset.a); });
+  draw();
+}
+
+function reviewPaper(pane, a) {
+  pane.innerHTML = `<p style="margin:0 0 12px"><button class="btn-link" id="back">← Back to my assigned papers</button></p>
+    <h1 style="font-size:1.6rem;margin-bottom:4px">${esc(a.ref)}</h1><div id="rv"></div>`;
+  $("#back").addEventListener("click", () => { openAssignment = null; go("reviews"); });
+  reviewForm(a, $("#rv"));
+  window.scrollTo(0, 0);
 }
 
 function reviewForm(a, el) {
@@ -457,7 +500,7 @@ function reviewForm(a, el) {
     </div>
     <form id="rf" class="panel" novalidate>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">${d.kind && d.kind !== "initial" ? (d.kind === "promotion" ? "Waitlist promotion" : "Correction") : "Your review"}</h3>
-        <span class="state-pill" data-s="${d.state || ""}">${STATE[d.state] || "Not started"}</span></div>
+        <span class="state-pill" data-s="${d.state || ""}">${esc(myStatus(a)[0])}</span></div>
       <p class="muted" style="font-size:.88rem">Due ${esc(a.due_date || "—")}.</p>
       ${d.state === "changes_requested" ? `<div class="alert alert-warn"><strong>The Chief Editor sent this back to you:</strong>${paras(d.ce_comment)}</div>` : ""}
       <fieldset style="border:none;padding:0;margin:0 0 14px" ${locked ? "disabled" : ""}>
@@ -502,12 +545,12 @@ function reviewForm(a, el) {
     await rpc("save_review", { p_assignment: a.assignment_id, p });
     const res = await rpc("submit_recommendation", { p_assignment: a.assignment_id });
     if (!res.ok) { Object.entries(res.errors).forEach(([k, v]) => { const t = $(`#${k}-err`); if (t) t.textContent = v; }); return toast("Complete the highlighted items", true); }
-    toast("Submitted to the Chief Editor"); reload();
+    toast("Submitted to the Chief Editor"); openAssignment = null; reload();
   }));
   $("#r-conflict")?.addEventListener("click", guard(async () => {
     const note = prompt("Briefly describe the conflict (for example: my advisee, same lab, coauthor). The abstract will be reassigned.");
     if (note === null) return;
-    await rpc("declare_conflict", { p_assignment: a.assignment_id, p_note: note }); toast("Conflict recorded; abstract returned for reassignment"); reload();
+    await rpc("declare_conflict", { p_assignment: a.assignment_id, p_note: note }); toast("Conflict recorded; abstract returned for reassignment"); openAssignment = null; reload();
   }));
 }
 
