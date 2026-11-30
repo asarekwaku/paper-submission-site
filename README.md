@@ -50,7 +50,7 @@ Row-level security keeps each student to their own records, and keeps reviewer n
 
 ### 1. Create the Supabase project
 1. Sign up at [supabase.com](https://supabase.com) and create a project (free plan). Choose the US East region.
-2. Open **SQL Editor** and run the nine files in `supabase/migrations/` in order (`0001` to `0009`).
+2. Open **SQL Editor** and run the ten files in `supabase/migrations/` in order (`0001` to `0010`).
 3. **Authentication → Sign In / Providers → Email:** keep Email enabled. Templates can only be edited once custom SMTP is set up (step 6). Then put the code, and no link, in both **Confirm sign up** (first-time authors get this one) and **Magic link or OTP**. University mail systems (Microsoft Safe Links, Cisco) open every link in incoming mail to scan it; a sign-in link shares its one-time key with the code, so the scanner would use the code up before the student can type it.
    ```html
    <h2>Sign in to MASTC 2027</h2>
