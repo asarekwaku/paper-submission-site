@@ -86,7 +86,7 @@ const TABS = [
   ["status", "Status board", () => ["reviewer", "chief_editor", "track_chair"].some((r) => roles.has(r)) || (roles.has("admin") && ME.admin_ok)],
   ["submissions", "Submissions", () => (roles.has("admin") && ME.admin_ok) || roles.has("track_chair")],
   ["approvals", "Chief Editor decisions", () => roles.has("chief_editor")],
-  ["content", "Website content", () => roles.has("comms_editor") || (roles.has("admin") && ME.admin_ok)],
+  ["content", "Website content", () => roles.has("admin") && ME.admin_ok],
   ["team", "Team & reviewer pools", () => roles.has("admin") && ME.admin_ok],
 ];
 
