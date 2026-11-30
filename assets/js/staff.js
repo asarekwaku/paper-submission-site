@@ -8,7 +8,7 @@ import { abstractPdf, pdfName, downloadAbstract } from "./pdf.js";
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const AUTHOR_OUTCOME = { accepted: "Accepted", accepted_oral: "Accepted — Oral presentation", accepted_poster: "Accepted — Poster presentation", waitlisted: "Waitlisted", declined: "Not accepted" };
-const OUTCOME = { accepted: "Accept", accepted_oral: "Accept — Oral", accepted_poster: "Accept — Poster", waitlisted: "Waitlist", declined: "Reject" };
+const OUTCOME = { accepted: "Accept", accepted_oral: "Accept — Oral presentation", accepted_poster: "Accept — Poster", waitlisted: "Waitlist", declined: "Reject" };
 const isAcc = (o) => /^accepted/.test(o || "");
 const STATE = { queue: "Track queue", assigned: "Assigned", awaiting_ce: "Awaiting Chief Editor", changes_requested: "Changes requested", approved: "Decided (not yet released)", sent: "Sent", none: "—" };
 const CRIT = [["relevance", "Relevance"], ["objective", "Problem & objective"], ["method", "Method"], ["findings", "Findings & readiness"], ["clarity", "Clarity"]];
@@ -486,8 +486,10 @@ function reviewForm(a, el) {
   const r = a.review || {}, d = a.decision || {};
   const locked = ["awaiting_ce", "approved", "sent"].includes(d.state);
   const blind = !a.packet.authors;
-  const choices = ["accepted", "declined", ...(d.outcome && !["accepted", "declined"].includes(d.outcome) ? [d.outcome] : [])];
+  const base = (o) => (isAcc(o) ? "accepted" : o);
+  const choices = ["accepted", "declined", ...(d.outcome && !["accepted", "declined"].includes(base(d.outcome)) ? [d.outcome] : [])];
   const rec = d.recommended_outcome || d.outcome;
+  const cur = locked ? rec : d.outcome;
   const changed = rec && d.outcome && isAcc(rec) !== isAcc(d.outcome);
   el.innerHTML = `<div class="split">
     <div>${packetHtml(a.packet, { blindNote: blind })}
@@ -507,9 +509,15 @@ function reviewForm(a, el) {
         <legend class="sr-only">Review</legend>
         <div class="field"><span class="label" style="font-weight:600">Recommendation <span class="req">*</span></span>
           <div class="toolbar" role="radiogroup" aria-label="Recommendation" style="margin:6px 0 0">
-            ${choices.map((k) => `<label class="check" style="margin-right:18px"><input type="radio" name="outcome" value="${k}" ${(locked ? rec : d.outcome) === k ? "checked" : ""}> ${esc(OUTCOME[k])}</label>`).join("")}</div>
+            ${choices.map((k) => `<label class="check" style="margin-right:18px"><input type="radio" name="outcome" value="${k}" ${base(cur) === k ? "checked" : ""}> ${esc(OUTCOME[k])}</label>`).join("")}</div>
           <span class="hint">Your recommendation is subject to the Chief Editor's final decision.</span>
           <span class="error-text" id="outcome-err"></span></div>
+        <div class="field" id="fmt-field" ${isAcc(cur) ? "" : "hidden"}><span class="label" style="font-weight:600">Presentation format <span class="req">*</span></span>
+          <div class="toolbar" role="radiogroup" aria-label="Presentation format" style="margin:6px 0 0">
+            <label class="check" style="margin-right:18px"><input type="radio" name="format" value="poster" ${cur === "accepted_poster" ? "checked" : ""}> Poster</label>
+            <label class="check" style="margin-right:18px"><input type="radio" name="format" value="oral" ${cur === "accepted_oral" ? "checked" : ""}> Oral presentation</label></div>
+          <span class="hint">How the abstract should be presented if accepted. The Chief Editor can change it.</span>
+          <span class="error-text" id="format-err"></span></div>
         <div class="field"><label for="author_message">Review and feedback <span class="req">*</span></label>
           <span class="hint">Goes to the Chief Editor. When the final decision is released, this feedback is shared with the author, so keep it constructive.</span>
           <textarea id="author_message" name="author_message" style="min-height:200px">${esc(d.author_message || "")}</textarea><span class="error-text" id="author_message-err"></span></div>
@@ -527,8 +535,13 @@ function reviewForm(a, el) {
   $("#r-pdf").addEventListener("click", () => pdfOf(a.packet));
   $("#r-att")?.addEventListener("click", () => openAttachment(a.packet.attachment_path));
   // Scores are no longer asked for; keep any earlier ones unchanged.
+  $$('input[name="outcome"]', el).forEach((x) => x.addEventListener("change", () => { $("#fmt-field").hidden = x.value !== "accepted"; }));
+  const chosen = () => {
+    const o = $('input[name="outcome"]:checked', el)?.value || "", f = $('input[name="format"]:checked', el)?.value;
+    return o === "accepted" && f ? `accepted_${f}` : o;
+  };
   const payload = () => ({ ...Object.fromEntries(CRIT.map(([k]) => [k, r[k] ?? null])),
-    outcome: $('input[name="outcome"]:checked', el)?.value || "", author_message: $("#author_message").value, confidential_notes: $("#confidential_notes").value });
+    outcome: chosen(), author_message: $("#author_message").value, confidential_notes: $("#confidential_notes").value });
   const reload = () => go("reviews");
   $("#r-save")?.addEventListener("click", guard(async () => {
     await rpc("save_review", { p_assignment: a.assignment_id, p: payload() }); toast("Draft saved"); reload();
@@ -536,8 +549,9 @@ function reviewForm(a, el) {
   $("#r-submit")?.addEventListener("click", guard(async () => {
     $$(".error-text", el).forEach((x) => (x.textContent = ""));
     const p = payload();
-    if (!p.outcome || !p.author_message.trim()) {
+    if (!p.outcome || p.outcome === "accepted" || !p.author_message.trim()) {
       if (!p.outcome) $("#outcome-err").textContent = "Choose Accept or Reject.";
+      if (p.outcome === "accepted") $("#format-err").textContent = "Choose Poster or Oral presentation.";
       if (!p.author_message.trim()) $("#author_message-err").textContent = "Write your review.";
       return toast("Complete the highlighted items", true);
     }
@@ -597,8 +611,13 @@ async function approvals(pane) {
           <span class="hint">Seen by the reviewer and the committee. Required if you change the recommendation.</span>
           <textarea id="ce-${x.decision_id}" style="min-height:90px"></textarea></div>
         <label class="check"><input type="checkbox" id="ce-share-${x.decision_id}"> Also show my notes to the author with the decision</label>
+        <div class="field" style="margin-top:12px"><label for="ce-fmt-${x.decision_id}">Presentation format (if accepted)</label>
+          <span class="hint">${/^accepted_/.test(x.recommended_outcome) ? `The reviewer chose ${x.recommended_outcome === "accepted_oral" ? "Oral presentation" : "Poster"}. You can change it.` : "Choose the format if you accept this abstract."}</span>
+          <select id="ce-fmt-${x.decision_id}" style="max-width:280px">${/^accepted_/.test(x.recommended_outcome) ? "" : `<option value="">Choose…</option>`}
+            <option value="poster" ${x.recommended_outcome === "accepted_poster" ? "selected" : ""}>Poster</option>
+            <option value="oral" ${x.recommended_outcome === "accepted_oral" ? "selected" : ""}>Oral presentation</option></select></div>
         <div class="toolbar" style="margin-top:12px">
-          <button class="btn btn-primary" data-act="accept">Accept the reviewer's recommendation (${esc(OUTCOME[x.recommended_outcome] || "—")})</button>
+          <button class="btn btn-primary" data-act="accept">Accept the reviewer's recommendation (${isAcc(x.recommended_outcome) ? "Accept" : "Reject"})</button>
           <button class="btn btn-ghost" data-act="override" data-to="${opposite(x.recommended_outcome)}">Change to ${esc(OUTCOME[opposite(x.recommended_outcome)])}</button>
           <button class="btn-link" data-act="return">Send back to the reviewer</button></div></form>`}</div>`).join("")
       : `<div class="card empty">Nothing is waiting for your decision.</div>`}
@@ -633,8 +652,11 @@ async function approvals(pane) {
       if (!note.trim()) return toast("Write a note telling the reviewer what to change", true);
       await rpc("ce_decide", { p_decision: id, p_approve: false, p_comment: note }); toast("Sent back to the reviewer"); return go("approvals");
     }
-    const outcome = t.dataset.act === "override" ? t.dataset.to : null;
-    if (outcome && !note.trim()) return toast("Add a note explaining why you are changing the recommendation", true);
+    const override = t.dataset.act === "override";
+    if (override && !note.trim()) return toast("Add a note explaining why you are changing the recommendation", true);
+    const toAccept = override ? isAcc(t.dataset.to) : isAcc(x.recommended_outcome), fmt = $(`#ce-fmt-${id}`).value;
+    if (toAccept && !fmt) return toast("Choose Poster or Oral presentation", true);
+    const outcome = toAccept ? `accepted_${fmt}` : override ? "declined" : null;
     const final = OUTCOME[outcome || x.recommended_outcome];
     if (!confirm(`Make the final decision ${final} for ${x.ref}?`)) return;
     const r = await rpc("ce_finalize", { p_decision: id, p_outcome: outcome, p_note: note, p_share_note: share });

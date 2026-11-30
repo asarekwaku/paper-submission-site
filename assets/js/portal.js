@@ -353,6 +353,7 @@ async function detail({ settings, tracks }, s) {
           ${paras(dec.message)}
           ${accepted ? `<div class="callout"><strong>Next steps.</strong> ${dec.response ? `You ${dec.response === "confirmed" ? "confirmed" : "declined"} this presentation on ${esc(fmtET(dec.responded_at))}.`
               : `Please confirm or decline by <strong>${esc(fmtCutoff(dec.confirm_deadline))}</strong>.`}
+            <br>The time and ${dec.outcome === "accepted_oral" ? "presentation" : dec.outcome === "accepted_poster" ? "poster" : "poster/presentation"} location will be communicated to you shortly after you confirm your acceptance to present.
             ${settings.registration_url ? `<br>Register for the conference: <a href="${esc(settings.registration_url)}" target="_blank" rel="noopener">registration page</a>.` : "<br>The registration link will be shared when registration opens."}
             <br>Presenter materials: see <a href="${url("presenters.html")}">Presenter Information</a>.</div>` : ""}
           ${canRespond ? `<div class="toolbar"><button class="btn btn-primary" id="confirm">Confirm I will present</button><button class="btn btn-ghost" id="decline">Decline</button></div>` : ""}
