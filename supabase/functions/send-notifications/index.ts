@@ -1,18 +1,25 @@
 // Delivers queued notification emails through Resend (free tier: 3,000/month).
-// Called every few minutes by the GitHub Actions workflow
-// .github/workflows/send-notifications.yml. Retries reuse the same
-// notification row, so a student never receives duplicate decision emails.
+// Called every 10 minutes by a Supabase cron job (migration 0011), and can also be
+// called by the GitHub Actions workflow .github/workflows/send-notifications.yml.
+// Retries reuse the same notification row, so a student never receives duplicate emails.
 //
-// Secrets (supabase secrets set ...): RESEND_API_KEY, MAIL_FROM, CRON_SECRET
+// Secrets (Edge Functions -> Secrets): RESEND_API_KEY, MAIL_FROM, optional CRON_SECRET.
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided automatically.
+// Calling it only delivers mail that is already queued, so when CRON_SECRET is not
+// set the endpoint is open; when it is set, callers must send it as x-cron-secret.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const MAX_ATTEMPTS = 5;
 
 Deno.serve(async (req) => {
-  if (req.headers.get("x-cron-secret") !== Deno.env.get("CRON_SECRET")) {
+  const secret = Deno.env.get("CRON_SECRET");
+  if (secret && req.headers.get("x-cron-secret") !== secret) {
     return new Response("Forbidden", { status: 403 });
   }
+  const key = Deno.env.get("RESEND_API_KEY"), from = Deno.env.get("MAIL_FROM");
+  // Not set up yet: leave the queue untouched so no retries are used up.
+  if (!key || !from) return Response.json({ configured: false, sent: 0 }, { status: 503 });
+
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const { data: rows, error } = await db
     .from("notifications")
@@ -28,11 +35,11 @@ Deno.serve(async (req) => {
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${Deno.env.get("RESEND_API_KEY")}`,
+          Authorization: `Bearer ${key}`,
           "Content-Type": "application/json",
           "Idempotency-Key": n.id, // safe retries
         },
-        body: JSON.stringify({ from: Deno.env.get("MAIL_FROM"), to: [n.recipient], subject: n.subject, text: n.body }),
+        body: JSON.stringify({ from, to: [n.recipient], subject: n.subject, text: n.body }),
       });
       if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 300)}`);
       await db.from("notifications").update({ state: "sent", sent_at: new Date().toISOString(), attempts: n.attempts + 1, last_error: null }).eq("id", n.id);
@@ -42,5 +49,5 @@ Deno.serve(async (req) => {
       failed++;
     }
   }
-  return Response.json({ sent, failed });
+  return Response.json({ configured: true, sent, failed });
 });
