@@ -83,8 +83,8 @@ function mfa(main, s) {
 // ── Shell ──
 const TABS = [
   ["reviews", "Reviews", () => roles.has("reviewer")],
-  ["status", "Status board", () => ["reviewer", "chief_editor", "track_chair"].some((r) => roles.has(r)) || (roles.has("admin") && ME.admin_ok)],
-  ["submissions", "Submissions", () => (roles.has("admin") && ME.admin_ok) || roles.has("track_chair")],
+  ["status", "Status board", () => ["reviewer", "chief_editor"].some((r) => roles.has(r)) || (roles.has("admin") && ME.admin_ok)],
+  ["submissions", "Submissions", () => roles.has("admin") && ME.admin_ok],
   ["approvals", "Chief Editor decisions", () => roles.has("chief_editor")],
   ["content", "Website content", () => roles.has("admin") && ME.admin_ok],
   ["team", "Team & reviewer pools", () => roles.has("admin") && ME.admin_ok],
@@ -785,7 +785,7 @@ function filesForm(st) {
 }
 
 // ───────────── Team & pools (admin) ─────────────
-const ROLE_LABEL = { admin: "Administrator", chief_editor: "Chief Editor", reviewer: "Reviewer", track_chair: "Track chair", comms_editor: "Communications editor" };
+const ROLE_LABEL = { admin: "Administrator", chief_editor: "Chief Editor", reviewer: "Reviewer", comms_editor: "Communications editor" };
 async function team(pane) {
   const d = await rpc("admin_staff");
   pane.innerHTML = `<div id="team"><h1 style="font-size:1.9rem">Team & reviewer pools</h1>
@@ -793,30 +793,33 @@ async function team(pane) {
       <p class="muted" style="font-size:.9rem">Staff access is invite-only. Add the person's email and role; they then sign in at the organizer sign-in page with that address.</p>
       <div class="toolbar"><input type="email" id="inv-email" placeholder="name@umd.edu" required aria-label="Email" style="min-width:240px">
         <select id="inv-role" aria-label="Role">${Object.entries(ROLE_LABEL).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
-        <select id="inv-track" aria-label="Track scope (track chairs)"><option value="">No track scope</option>${PUB.tracks.map((t) => `<option value="${t.id}">Track ${t.id}</option>`).join("")}</select>
         <button class="btn btn-primary btn-sm">Add</button></div></form>
     <div class="table-wrap"><table class="data"><thead><tr><th>Person</th><th>Roles</th><th>Reviewer pools (tracks)</th><th>Open</th></tr></thead><tbody>
     ${d.users.map((u) => `<tr data-id="${u.id}" data-email="${esc(u.email)}"><td><strong>${esc(u.name || "")}</strong><br><span class="muted">${esc(u.email)}</span></td>
-      <td>${(u.roles || []).filter((r) => r.active).map((r) => `<span class="chip">${ROLE_LABEL[r.role]}${r.track_id ? " T" + r.track_id : ""} <button class="btn-link" data-rm="${r.role}" aria-label="Remove ${ROLE_LABEL[r.role]} role" style="font-size:.8rem">✕</button></span>`).join(" ")}</td>
-      <td>${u.roles?.some((r) => r.role === "reviewer" && r.active) ? PUB.tracks.map((t) => `<label class="check" style="display:inline-flex;margin-right:10px"><input type="checkbox" data-pool="${t.id}" ${u.pools?.includes(t.id) ? "checked" : ""}> T${t.id}</label>`).join("") : `<span class="muted">—</span>`}</td>
+      <td>${(u.roles || []).filter((r) => r.active && ROLE_LABEL[r.role]).map((r) => `<span class="chip">${ROLE_LABEL[r.role]} <button class="btn-link" data-rm="${r.role}" aria-label="Remove ${ROLE_LABEL[r.role]} role" style="font-size:.8rem">✕</button></span>`).join(" ")}</td>
+      <td>${u.roles?.some((r) => r.role === "reviewer" && r.active) ? `<div class="pools" data-pools="${(u.pools || []).join(",")}">${(u.pools || []).map((id) => `<span class="chip ${trackClass(id)}" style="margin:0 6px 6px 0"><span class="dot"></span>${esc(trackName(PUB.tracks, id))} <button class="btn-link" data-unpool="${id}" aria-label="Remove from ${esc(trackName(PUB.tracks, id))}" style="font-size:.8rem">✕</button></span>`).join("")}
+        ${PUB.tracks.some((t) => !u.pools?.includes(t.id)) ? `<select data-addpool aria-label="Add to a track pool" style="max-width:340px"><option value="">Add to a track…</option>${PUB.tracks.filter((t) => !u.pools?.includes(t.id)).map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join("")}</select>` : ""}</div>` : `<span class="muted">—</span>`}</td>
       <td class="mono">${u.open}</td></tr>`).join("")}</tbody></table></div>
-    ${d.invites.length ? `<h3 style="margin-top:24px">Pending invitations</h3><ul>${d.invites.map((i) => `<li>${esc(i.email)} — ${ROLE_LABEL[i.role]}${i.track_id ? " (Track " + i.track_id + ")" : ""}</li>`).join("")}</ul>` : ""}
+    ${d.invites.length ? `<h3 style="margin-top:24px">Pending invitations</h3><ul>${d.invites.map((i) => `<li>${esc(i.email)} — ${ROLE_LABEL[i.role] || i.role}</li>`).join("")}</ul>` : ""}
     <p class="muted" style="font-size:.88rem;margin-top:16px">New abstracts route automatically to the active reviewer in the track pool with the fewest open assignments (ties: longest since last assignment). Reviewers never receive their own submissions or abstracts where they declared a conflict.</p></div>`;
   const root = $("#team");
   $("#inv").addEventListener("submit", guard(async (e) => {
     e.preventDefault();
-    const r = await rpc("admin_set_role", { p_email: $("#inv-email").value, p_role: $("#inv-role").value, p_track: $("#inv-track").value ? +$("#inv-track").value : null, p_active: true });
+    const r = await rpc("admin_set_role", { p_email: $("#inv-email").value, p_role: $("#inv-role").value, p_track: null, p_active: true });
     toast(r.pending ? "Invitation recorded; role applies when they first sign in" : "Role granted"); go("team");
   }));
+  const setPools = async (tr, ids) => { await rpc("admin_set_pool", { p_user: tr.dataset.id, p_tracks: ids }); toast("Pool updated"); go("team"); };
+  const poolsOf = (tr) => ($("[data-pools]", tr).dataset.pools || "").split(",").filter(Boolean).map(Number);
   root.addEventListener("click", guard(async (e) => {
+    const x = e.target.closest("[data-unpool]");
+    if (x) { const tr = x.closest("tr"); return setPools(tr, poolsOf(tr).filter((id) => id !== +x.dataset.unpool)); }
     const b = e.target.closest("[data-rm]"); if (!b) return;
     const tr = b.closest("tr"); if (!confirm(`Remove the ${ROLE_LABEL[b.dataset.rm]} role from ${tr.dataset.email}?`)) return;
     await rpc("admin_set_role", { p_email: tr.dataset.email, p_role: b.dataset.rm, p_track: null, p_active: false }); toast("Role removed"); go("team");
   }));
   root.addEventListener("change", guard(async (e) => {
-    if (!e.target.dataset.pool) return;
+    if (!("addpool" in e.target.dataset) || !e.target.value) return;
     const tr = e.target.closest("tr");
-    await rpc("admin_set_pool", { p_user: tr.dataset.id, p_tracks: $$("[data-pool]", tr).filter((x) => x.checked).map((x) => +x.dataset.pool) });
-    toast("Pool updated");
+    await setPools(tr, [...poolsOf(tr), +e.target.value]);
   }));
 }
