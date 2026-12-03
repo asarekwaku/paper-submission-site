@@ -5,7 +5,7 @@
 export const SETTINGS = {
   name: "Mid-Atlantic Student Transportation Conference 2027",
   short_name: "MASTC 2027",
-  venue: "James Clark Auditorium",
+  venue: "James Clark Building, Zupnik Hall",
   venue_detail: "University of Maryland, College Park",
   day1: "2027-04-02",
   day2: "2027-04-03",
