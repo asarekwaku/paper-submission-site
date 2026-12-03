@@ -1,4 +1,4 @@
-# Mid-Atlantic Transportation Conference 2027: website and abstract portal
+# Mid-Atlantic Student Transportation Conference 2027: website and abstract portal
 
 A public conference website plus a private abstract submission and review portal, built to run on **free hosting**:
 
@@ -53,7 +53,7 @@ Row-level security keeps each student to their own records, and keeps reviewer n
 2. Open **SQL Editor** and run the eight files in `supabase/migrations/` in order (`0001` to `0008`).
 3. **Authentication → Sign In / Providers → Email:** keep Email enabled. Templates can only be edited once custom SMTP is set up (step 6). Then put the code, and no link, in both **Confirm sign up** (first-time authors get this one) and **Magic link or OTP**. University mail systems (Microsoft Safe Links, Cisco) open every link in incoming mail to scan it; a sign-in link shares its one-time key with the code, so the scanner would use the code up before the student can type it.
    ```html
-   <h2>Sign in to MATC 2027</h2>
+   <h2>Sign in to MASTC 2027</h2>
    <p>Your one-time code is:</p>
    <p style="font-size:28px;font-weight:bold;letter-spacing:4px">{{ .Token }}</p>
    <p>Type this code on the sign-in page where you requested it. It expires in 1 hour and works once.</p>
@@ -91,7 +91,7 @@ Then sign in at `/staff/` with that address and set up two-step verification. Ad
 Submissions, assignments, approvals and decisions add messages to the `notifications` table. To deliver them:
 1. Create a free [Resend](https://resend.com) account and verify the sending domain.
 2. Deploy the function with the Supabase CLI: `supabase functions deploy send-notifications --no-verify-jwt`.
-3. Set its secrets: `supabase secrets set RESEND_API_KEY=... MAIL_FROM="MATC 2027 <noreply@your-domain>" CRON_SECRET=<random string>`.
+3. Set its secrets: `supabase secrets set RESEND_API_KEY=... MAIL_FROM="MASTC 2027 <noreply@your-domain>" CRON_SECRET=<random string>`.
 4. In GitHub, add repository secrets `NOTIFY_URL` (`https://<project>.supabase.co/functions/v1/send-notifications`) and `CRON_SECRET`, plus a repository variable `NOTIFICATIONS_ENABLED=true`. The workflow sends queued mail every 10 minutes and retries failures up to 5 times without duplicating messages.
 
 ### 6. Sign in with Google and Microsoft (optional)
@@ -99,13 +99,13 @@ The sign-in screens show **Continue with Google** and **Continue with Microsoft*
 `https://xccmwrplobfosteneqzx.supabase.co/auth/v1/callback`
 
 **Google** ([Google Cloud Console](https://console.cloud.google.com/))
-1. Create a project (for example `MATC 2027`). Under **APIs & Services → OAuth consent screen**, choose **External**, app name `MATC 2027`, your support email, authorized domain `matc2027.com`. Scopes: only `openid`, `email` and `profile`. Click **Publish app** so it is not limited to test users.
+1. Create a project (for example `MASTC 2027`). Under **APIs & Services → OAuth consent screen**, choose **External**, app name `MASTC 2027`, your support email, authorized domain `matc2027.com`. Scopes: only `openid`, `email` and `profile`. Click **Publish app** so it is not limited to test users.
 2. **APIs & Services → Credentials → Create credentials → OAuth client ID**, type **Web application**. Authorized JavaScript origin `https://matc2027.com`; authorized redirect URI the Supabase callback URL above.
 3. In Supabase, **Authentication → Sign In / Providers → Google**: enable it and paste the client ID and client secret.
 4. Put the client ID in `GOOGLE_CLIENT_ID` in `assets/js/config.js`. The site then uses Google's own sign-in button, which signs in on the site itself, so Google's screen says "continue to matc2027.com" rather than the Supabase address. To test locally, add `http://localhost` and `http://localhost:<port>` to the client's JavaScript origins. With `GOOGLE_CLIENT_ID` empty, the button falls back to the Supabase redirect.
 
 **Microsoft** ([Microsoft Entra admin center](https://entra.microsoft.com/))
-1. **App registrations → New registration**, name `MATC 2027`. Supported account types: **Accounts in any organizational directory and personal Microsoft accounts**. Redirect URI: platform **Web**, the Supabase callback URL above.
+1. **App registrations → New registration**, name `MASTC 2027`. Supported account types: **Accounts in any organizational directory and personal Microsoft accounts**. Redirect URI: platform **Web**, the Supabase callback URL above.
 2. **Token configuration → Add optional claim → ID → `xms_edov`** (tells Supabase whether the email is verified). Accept the prompt to add the Microsoft Graph `email` permission.
 3. **Certificates & secrets → New client secret**; copy the secret *value*. Copy the **Application (client) ID** from the Overview page.
 4. In Supabase, **Authentication → Sign In / Providers → Azure (Microsoft)**: enable it, paste the client ID and secret, and leave the tenant URL empty (any organization).

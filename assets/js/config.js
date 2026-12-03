@@ -1,4 +1,4 @@
-// Supabase project for MATC 2027 (Project Settings → API).
+// Supabase project for MASTC 2027 (Project Settings → API).
 // The anon key is designed to be public: every table is protected by
 // row-level security, and all writes go through checked database functions.
 export const SUPABASE_URL = "https://xccmwrplobfosteneqzx.supabase.co";

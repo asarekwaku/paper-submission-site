@@ -3,8 +3,8 @@
 // loaded from the database and edited in the staff workspace.
 
 export const SETTINGS = {
-  name: "Mid-Atlantic Transportation Conference 2027",
-  short_name: "MATC 2027",
+  name: "Mid-Atlantic Student Transportation Conference 2027",
+  short_name: "MASTC 2027",
   venue: "James Clark Auditorium",
   venue_detail: "University of Maryland, College Park",
   day1: "2027-04-02",

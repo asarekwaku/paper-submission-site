@@ -250,7 +250,7 @@ async function submissions(pane) {
     const csv = [head, ...list.map((r) => { const p = byId[r.id] || {}; return [r.ref, r.version, r.title, trackName(PUB.tracks, r.track_id), p.secondary_topic, (p.authors || []).map((a) => `${a.name} (${a.affiliation})`).join("; "),
       p.presenter_name, STATUS[p.student_status] || "", p.advisor, r.status, STATE[r.review_state], r.reviewer, r.decision?.outcome ? OUTCOME[r.decision.outcome] : "", r.decision?.response || "", r.submitted_at]; })]
       .map((row) => row.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
-    save(new Blob(["﻿" + csv], { type: "text/csv" }), `matc2027_submissions_${new Date().toISOString().slice(0, 10)}.csv`);
+    save(new Blob(["﻿" + csv], { type: "text/csv" }), `mastc2027_submissions_${new Date().toISOString().slice(0, 10)}.csv`);
   }));
   $("#zip")?.addEventListener("click", guard(async (e) => {
     const list = filtered().filter((r) => r.version > 0);
@@ -260,7 +260,7 @@ async function submissions(pane) {
       const [{ default: JSZip }, packets] = await Promise.all([import("https://esm.sh/jszip@3.10.1"), rpc("staff_packets", { p_ids: list.map((r) => r.id), p_purpose: "zip" })]);
       const zip = new JSZip();
       for (const p of packets) zip.file(pdfName(p), (await abstractPdf(p, { trackName: p.track_name, conference: PUB.settings.name })).output("arraybuffer"));
-      save(await zip.generateAsync({ type: "blob" }), `matc2027_abstracts_${new Date().toISOString().slice(0, 10)}.zip`);
+      save(await zip.generateAsync({ type: "blob" }), `mastc2027_abstracts_${new Date().toISOString().slice(0, 10)}.zip`);
     } finally { e.target.disabled = false; e.target.textContent = "Download PDFs (ZIP)"; }
   }));
 }

@@ -4,7 +4,7 @@ const lib = () => (jsPDFp ??= import("https://esm.sh/jspdf@2.5.2").then((m) => m
 
 const STATUS = { undergraduate: "Undergraduate", masters: "Master's", doctoral: "Doctoral" };
 
-export async function abstractPdf(c, { trackName = "", conference = "Mid-Atlantic Transportation Conference 2027" } = {}) {
+export async function abstractPdf(c, { trackName = "", conference = "Mid-Atlantic Student Transportation Conference 2027" } = {}) {
   const jsPDF = await lib();
   const doc = new jsPDF({ unit: "pt", format: "letter" });
   const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 64, maxW = W - 2 * M;

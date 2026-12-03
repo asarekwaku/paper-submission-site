@@ -10,7 +10,7 @@ export async function page(name) {
   const fn = { index: home, call, program, speakers, presenters, venue, privacy }[name];
   await fn(data);
   footer(data.settings);
-  document.title = `${titleFor(name)} · ${data.settings.short_name || "MATC 2027"}`;
+  document.title = `${titleFor(name)} · ${data.settings.short_name || "MASTC 2027"}`;
 }
 const titleFor = (n) => ({ index: "Home", call: "Call for Abstracts", program: "Program", speakers: "Speakers", presenters: "Presenter Information", venue: "Venue & Contact", privacy: "Privacy" }[n]);
 
@@ -93,6 +93,7 @@ function home({ settings: s, tracks, milestones, content, sessions }) {
     <div class="wrap">
       <p class="eyebrow">${w.open ? "Call for abstracts now open" : w.kind === "before" ? "Call for abstracts opens " + fmtET(s.call_opens, { time: false }) : "Call for abstracts"}</p>
       <h1>${esc(s.name)}</h1>
+      <p class="host">Hosted by the Department of Civil and Environmental Engineering<br><strong>University of Maryland</strong></p>
       <p class="lede">${fmtDay(s.day1, false).replace(/, \d{4}$/, "")}–${new Date(s.day2 + "T00:00:00Z").getUTCDate()}, ${s.day2.slice(0, 4)}, at ${esc(s.venue)}, ${esc(s.venue_detail)}</p>
       <div class="hero-actions">
         ${primaryCta(s)}
@@ -105,7 +106,7 @@ function home({ settings: s, tracks, milestones, content, sessions }) {
   <section class="block">
     <div class="wrap split-intro">
       <div>
-        <h2>Why present at MATC 2027</h2>
+        <h2>Why present at MASTC 2027</h2>
         <ul class="why">
           <li><strong>Reach practitioners.</strong> Share your work with agencies, consultants, industry and faculty from across the Mid-Atlantic.</li>
           <li><strong>Build your record.</strong> An accepted talk or poster is a conference presentation you can list on your CV.</li>
@@ -165,7 +166,7 @@ function call({ settings: s, tracks, milestones, content }) {
   const w = windowState(s);
   const lim = s.word_limit || 300;
   $("#main").innerHTML = `
-  ${banner(IMG.call, "Call for Abstracts", `Students are invited to submit abstracts of up to ${lim} words. This call requests abstracts only: no full paper is needed.`, "Present your research at the Mid-Atlantic Transportation Conference")}
+  ${banner(IMG.call, "Call for Abstracts", `Students are invited to submit abstracts of up to ${lim} words. This call requests abstracts only: no full paper is needed.`, "Present your research at the Mid-Atlantic Student Transportation Conference")}
   <section class="block"><div class="wrap layout-aside">
     <article class="prose">
       <h2 id="eligibility">Who can submit</h2>

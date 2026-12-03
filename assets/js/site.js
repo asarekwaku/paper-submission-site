@@ -106,7 +106,7 @@ export function header(active) {
   h.className = "site-header";
   h.innerHTML = `<a class="skip" href="#main">Skip to content</a>
   <div class="wrap">
-    <a class="brand" href="${url("index.html")}">${MARK}<span class="brand-text"><strong>Mid-Atlantic Transportation Conference</strong><span>April 2–3, 2027, College Park</span></span></a>
+    <a class="brand" href="${url("index.html")}">${MARK}<span class="brand-text"><strong>Mid-Atlantic Student Transportation Conference</strong><span>University of Maryland · April 2–3, 2027, College Park</span></span></a>
     <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
     <nav class="nav" id="site-nav" aria-label="Main">
       ${NAV.map(([href, label]) => `<a href="${url(href)}" ${active === href ? 'aria-current="page"' : ""}>${label}</a>`).join("")}
@@ -130,7 +130,7 @@ export function footer(settings = D.SETTINGS) {
   f.innerHTML = `<div class="wrap">
     <div class="cols">
       <div>
-        <a class="brand" href="${url("index.html")}">${MARK}<span class="brand-text"><strong>${esc(settings.name)}</strong><span>Student transportation research</span></span></a>
+        <a class="brand" href="${url("index.html")}">${MARK}<span class="brand-text"><strong>${esc(settings.name)}</strong><span>Department of Civil and Environmental Engineering<br>University of Maryland, College Park</span></span></a>
         <p style="margin-top:16px">${esc(settings.venue)}, ${esc(settings.venue_detail)}.<br>Friday–Saturday, ${esc(fmtDay(settings.day1, false).replace(/, \d{4}$/, ""))}–${new Date(settings.day2 + "T00:00:00Z").getUTCDate()}, ${settings.day2.slice(0, 4)}.</p>
       </div>
       <div><h4>Conference</h4><ul>
@@ -143,7 +143,7 @@ export function footer(settings = D.SETTINGS) {
         <li><a href="${url("staff/index.html")}">Organizer sign-in</a></li>
       </ul></div>
     </div>
-    <div class="legal"><span>All times are Eastern Time (America/New_York). Dates are subject to committee confirmation.</span><span>Organized by students and faculty at the University of Maryland. Photos from <a href="https://unsplash.com" rel="noopener">Unsplash</a>. <a href="${url("privacy.html")}">Privacy</a></span></div>
+    <div class="legal"><span>All times are Eastern Time (America/New_York). Dates are subject to committee confirmation.</span><span>Hosted by the Department of Civil and Environmental Engineering, University of Maryland. Photos from <a href="https://unsplash.com" rel="noopener">Unsplash</a>. <a href="${url("privacy.html")}">Privacy</a></span></div>
   </div>`;
   document.body.append(f);
 }
