@@ -135,14 +135,16 @@ export function header(active) {
 async function staffLink(h, active) {
   if (!configured) return;
   const hasSession = Object.keys(localStorage).some((k) => k.startsWith("sb-") && k.endsWith("-auth-token"));
-  if (!hasSession) return;
+  // Public pages only load Supabase when a saved sign-in exists. Portal and staff
+  // pages load it anyway, and people sign in there without a page reload, so
+  // follow sign-in and sign-out live.
+  const live = active === "portal" || active === "staff";
+  if (!hasSession && !live) return;
   const a = h.querySelector("[data-portal]");
   const set = (href, label) => { a.href = url(href); a.textContent = label; };
   const swap = () => (active === "staff" ? set("portal/index.html", "My submissions") : set("staff/index.html", "Staff workspace"));
-  try {
-    const c = await db();
-    const { data: { session } } = await c.auth.getSession();
-    if (!session) return;
+  const show = async (session) => {
+    if (!session) return set("portal/index.html?login=1", "Log in");
     set("portal/index.html", "My submissions");
     const key = "mastc-staff-" + session.user.id;
     const cached = sessionStorage.getItem(key);
@@ -152,6 +154,14 @@ async function staffLink(h, active) {
     const staff = Boolean(data?.roles?.length);
     sessionStorage.setItem(key, staff ? "1" : "0");
     if (staff) swap();
+  };
+  let c;
+  try {
+    c = await db();
+    const { data: { session } } = await c.auth.getSession();
+    await show(session);
+    // Defer: Supabase calls made inside this callback can deadlock the auth client.
+    if (live) c.auth.onAuthStateChange((e, s) => { if (e === "SIGNED_IN" || e === "SIGNED_OUT") setTimeout(() => show(s).catch(() => {}), 0); });
   } catch { /* keep the default Log in link */ }
 }
 
