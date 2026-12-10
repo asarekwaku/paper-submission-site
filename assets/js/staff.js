@@ -105,6 +105,7 @@ const TABS = [
   ["status", "Paper status", () => ["reviewer", "chief_editor"].some((r) => roles.has(r)) || asOrg()],
   ["submissions", "Submissions", asOrg],
   ["approvals", "Chief Editor decisions", () => roles.has("chief_editor") && viewAs() !== "reviewer"],
+  ["schedule", "Presentation schedule", asOrg],
   ["content", "Website content", asOrg],
   ["team", "Team & reviewer pools", asOrg],
 ];
@@ -134,7 +135,7 @@ function go(tab) {
   const pane = $("#pane");
   pane.onclick = null;
   pane.innerHTML = `<p class="loading">Loading…</p>`;
-  ({ status, submissions, reviews, approvals, content, team })[tab]?.(pane).catch((e) => (pane.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`));
+  ({ status, submissions, reviews, approvals, schedule, content, team })[tab]?.(pane).catch((e) => (pane.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`));
 }
 const count = (k, n) => { const el = $(`[data-count="${k}"]`); if (el) { el.hidden = !n; el.textContent = n; } };
 
@@ -313,7 +314,7 @@ async function detail(r, reviewers, isAdmin, refresh) {
       <div class="toolbar"><select id="d-rev" aria-label="Reviewer"><option value="">Choose a reviewer…</option>${eligible.map((u) => `<option value="${u.id}">${esc(u.name || u.email)} — ${u.open} open${u.pools?.includes(r.track_id) ? " · in track pool" : ""}</option>`).join("")}</select>
       <button class="btn btn-dark btn-sm" id="d-assign">${r.reviewer_id ? "Reassign" : "Assign"}</button></div>
       <p class="muted" style="font-size:.85rem;margin:0">Reassigning ends the current assignment and invalidates any unsent recommendation. Each change is recorded.</p></div>
-    ${isAdmin || roles.has("chief_editor") ? `<div class="panel"><h3>Initial screening</h3>
+    ${isAdmin ? `<div class="panel"><h3>Initial screening</h3>
       <form id="d-scr">
         <label class="check"><input type="checkbox" name="eligible" ${scr.eligible !== false ? "checked" : ""}> Presenter is an eligible student</label>
         <label class="check"><input type="checkbox" name="in_scope" ${scr.in_scope !== false ? "checked" : ""}> Within transportation scope</label>
@@ -395,6 +396,7 @@ async function status(pane) {
     ce: live.filter((r) => r.review_done && !r.ce_done).length,
     acc: live.filter((r) => r.ce_done && isAcc(r.final)).length,
     rej: live.filter((r) => r.ce_done && !isAcc(r.final)).length,
+    sent: live.filter((r) => r.sent_at).length,
     none: live.filter((r) => !r.reviewer && !r.ce_done).length,
   };
   pane.innerHTML = `<h1 style="font-size:1.9rem">Paper status</h1>
@@ -403,7 +405,7 @@ async function status(pane) {
       <button class="btn btn-sm ${statusView === "all" ? "btn-dark" : "btn-ghost"}" data-view="all" role="tab" aria-selected="${statusView === "all"}">All papers (${all.length})</button></div>
     <p class="muted">${statusView === "mine"
       ? `Papers you are working on: ${[isReviewer ? "the ones assigned to you as reviewer" : "", roles.has("chief_editor") ? "the ones waiting for a Chief Editor or that you decided or gave feedback on" : ""].filter(Boolean).join(", and ")}.`
-      : "Where every paper stands: who is reviewing it, whether the review is done, whether the Chief Editor has decided, and the result."}</p>
+      : "Where every paper stands: who is reviewing it, whether the review is done and forwarded to the Chief Editor, whether the Chief Editor has decided, and whether the author has been told."}</p>
     <div class="kpis">
       <div class="kpi"><b>${k.total}</b><span>Papers</span></div>
       <div class="kpi"><b>${k.none}</b><span>Awaiting a reviewer</span></div>
@@ -411,6 +413,7 @@ async function status(pane) {
       <div class="kpi"><b>${k.ce}</b><span>With Chief Editor</span></div>
       <div class="kpi"><b style="color:var(--ok, #1a7f37)">${k.acc}</b><span>Accepted</span></div>
       <div class="kpi"><b style="color:var(--danger)">${k.rej}</b><span>Rejected</span></div>
+      <div class="kpi"><b>${k.sent}</b><span>Sent to author</span></div>
     </div>
     <div class="toolbar">
       <input type="search" id="sb-q" placeholder="Search ID, title or reviewer" aria-label="Search">
@@ -418,7 +421,7 @@ async function status(pane) {
         <option value="ce">With Chief Editor</option><option value="acc">Accepted</option><option value="rej">Rejected</option><option value="withdrawn">Withdrawn</option></select>
 
     </div>
-    <div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Reviewer</th><th>Review</th><th>Chief Editor</th><th>Paper status</th></tr></thead><tbody id="sb-tb"></tbody></table></div>
+    <div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Reviewer</th><th>Review</th><th>Chief Editor</th><th>Sent to author</th><th>Paper status</th></tr></thead><tbody id="sb-tb"></tbody></table></div>
     <p class="muted" id="sb-n" style="font-size:.88rem"></p>`;
   const match = (r, f) => ({
     none: !r.reviewer && !r.ce_done && r.status !== "withdrawn", reviewing: r.reviewer && !r.review_done && !r.ce_done && r.status !== "withdrawn",
@@ -434,13 +437,14 @@ async function status(pane) {
         <td>${esc(r.title || "")}${r.mine ? ` <span class="chip">your review</span>` : ""}${r.mine_ce ? ` <span class="chip">your decision</span>` : ""}</td>
         <td>${r.track_id ? `<span class="chip ${trackClass(r.track_id)}"><span class="dot"></span>T${r.track_id}</span>` : "—"}</td>
         <td>${r.status === "withdrawn" ? `<span class="muted">—</span>` : esc(r.reviewer || "Not assigned")}</td>
-        <td>${r.review_done ? `<span class="badge-yes">Done</span><br><small class="muted">Recommended ${esc(OUTCOME[r.recommended] || "—")}</small>`
+        <td>${r.review_done ? `<span class="badge-yes">Reviewed, forwarded to Chief Editor</span><br><small class="muted">Recommended ${esc(OUTCOME[r.recommended] || "—")}${r.review_at ? ` · ${esc(fmtET(r.review_at))}` : ""}</small>`
           : r.with_reviewer ? `Revising<br><small class="muted">Chief Editor feedback</small>`
           : r.reviewer && r.status !== "withdrawn" ? `Pending${r.due_date ? `<br><small class="muted">due ${esc(r.due_date)}</small>` : ""}` : "—"}</td>
         <td>${r.ce_done ? `<span class="badge-yes">Decided</span><br><small class="muted">${esc(OUTCOME[r.final] || "")}${r.recommended && isAcc(r.recommended) !== isAcc(r.final) ? " (changed)" : ""}</small>`
           : r.review_done ? "Pending" : r.ce_feedback ? "Feedback sent" : "—"}</td>
+        <td>${r.sent_at ? `<span class="badge-yes">Yes</span><br><small class="muted">${esc(fmtET(r.sent_at))}</small>` : r.status === "withdrawn" ? "—" : "Not yet"}</td>
         <td><span class="${cls}">${esc(st)}</span>${sub ? `<br><small class="muted">${esc(sub)}</small>` : ""}${r.response ? `<br><small class="muted">presenter ${esc(r.response)}</small>` : ""}</td></tr>`;
-    }).join("") || `<tr><td colspan="7" class="empty">No papers match.</td></tr>`;
+    }).join("") || `<tr><td colspan="8" class="empty">No papers match.</td></tr>`;
     $("#sb-n").textContent = `${list.length} of ${rows.length} shown`;
   };
   $$(".toolbar input, .toolbar select", pane).forEach((x) => x.addEventListener("input", draw));
@@ -637,6 +641,37 @@ function slotForm(x) {
     <button class="btn btn-ghost btn-sm" data-slot="${id}">Save slot</button></div>`;
 }
 
+// ───────────── Presentation schedule (organizer only) ─────────────
+async function schedule(pane) {
+  const list = (await rpc("schedule_queue")).filter((x) => x.response !== "declined");
+  const ready = list.filter((x) => x.format_sent_at && x.pres_day && !x.schedule_sent_at);
+  pane.innerHTML = `<h1 style="font-size:1.9rem">Presentation schedule</h1>
+    <p class="muted">Accepted papers whose decision has been released. Set each one's day, time and room, then send them to the presenters. A slot can be set once the presentation format has been sent.</p>
+    <div class="kpis"><div class="kpi"><b>${list.length}</b><span>Accepted</span></div>
+      <div class="kpi"><b>${list.filter((x) => !x.pres_day).length}</b><span>No slot yet</span></div>
+      <div class="kpi"><b>${ready.length}</b><span>Set, not sent</span></div>
+      <div class="kpi"><b>${list.filter((x) => x.schedule_sent_at).length}</b><span>Sent</span></div></div>
+    <div class="toolbar">${ready.length ? `<button class="btn btn-dark btn-sm" id="sc-send">Send date, time and room (${ready.length})</button>` : ""}</div>
+    ${list.length ? list.map((x) => `<div class="panel">
+      <span class="eyebrow">${esc(x.ref)} · ${esc(OUTCOME[x.outcome] || x.outcome)}</span><h3 style="margin:0">${esc(x.title || "")}</h3>
+      <p class="muted" style="margin:6px 0 0">Presenting: ${esc(x.presenters || "—")}${x.response === "confirmed" ? ` · <span class="badge-yes">Presenter confirmed</span>` : ""}</p>
+      <p class="muted" style="margin:6px 0 0">${x.schedule_sent_at ? `Date, time and room sent ${esc(fmtET(x.schedule_sent_at))}.` : x.pres_day ? "Slot set, not sent yet." : "No slot yet."}</p>
+      ${x.format_sent_at ? slotForm(x) : `<p class="muted" style="margin:6px 0 0">Waiting for the presentation format to be sent.</p>`}</div>`).join("")
+      : `<div class="card empty">No accepted papers have been released yet.</div>`}`;
+  pane.onclick = guard(async (e) => {
+    const t = e.target.closest("#sc-send,[data-slot]"); if (!t) return;
+    e.preventDefault();
+    if (t.id === "sc-send") {
+      if (!confirm(`Send the date, time and room to ${ready.length} presenter(s)?`)) return;
+      const r = await rpc("ce_send_schedules"); toast(`${r.sent} schedule notice(s) sent`); return go("schedule");
+    }
+    const id = t.dataset.slot, v = (k) => $(`#slot-${k}-${id}`).value || null;
+    if (!v("day")) return toast("Choose the presentation day", true);
+    await rpc("set_presentation_slot", { p_decision: id, p_day: v("day"), p_start: v("start"), p_end: v("end"), p_room: v("room") });
+    toast("Slot saved. Use \"Send date, time and room\" to notify the presenter."); go("schedule");
+  });
+}
+
 async function approvals(pane) {
   const list = await rpc("ce_queue");
   const waiting = list.filter((x) => x.state === "awaiting_ce");
@@ -645,7 +680,6 @@ async function approvals(pane) {
   const unreleased = decided.filter((x) => x.state === "approved");
   const staged = PUB.settings.staged_notices !== false;
   const fmtPending = decided.filter((x) => x.state === "sent" && /^accepted_/.test(x.outcome) && !x.format_sent_at && x.response !== "declined");
-  const schedPending = decided.filter((x) => x.state === "sent" && x.format_sent_at && x.pres_day && !x.schedule_sent_at && x.response !== "declined");
   const fmtRel = PUB.settings.formats_release_at;
   const rel = PUB.settings.decisions_release_at;
   const releaseOpen = !rel || Date.now() >= new Date(rel).getTime();
@@ -670,7 +704,7 @@ async function approvals(pane) {
   pane.innerHTML = `<h1 style="font-size:1.9rem">Chief Editor decisions</h1>
     <p class="muted">Read the paper and the reviewer's review. Either make the final decision yourself, or send feedback with your decision to the reviewer, who accepts it (making it final) or revises the review.
       ${rel ? `Final decisions are released to authors automatically on ${esc(fmtET(rel))}${releaseOpen ? " (now open)" : ""}.` : ""}
-      ${staged ? `Authors get three notices: the decision, then the presentation format (poster or oral)${fmtRel ? `, sent automatically on ${esc(fmtET(fmtRel))}` : ""}, then the date, time and room.` : "Authors get the decision and presentation format in one notice, then the date, time and room."}</p>
+      ${staged ? `Authors get three notices: the decision, then the presentation format (poster or oral)${fmtRel ? `, sent automatically on ${esc(fmtET(fmtRel))}` : ""}, then the date, time and room, which the organizer sets.` : "Authors get the decision and presentation format in one notice, then the date, time and room, which the organizer sets."}</p>
     <div class="kpis"><div class="kpi"><b>${waiting.length}</b><span>Waiting for your decision</span></div>
       <div class="kpi"><b>${back.length}</b><span>Feedback with reviewer</span></div>
       <div class="kpi"><b>${unreleased.length}</b><span>Decided, not yet released</span></div>
@@ -678,7 +712,7 @@ async function approvals(pane) {
     <div class="toolbar">
       ${unreleased.length && releaseOpen ? `<button class="btn btn-dark btn-sm" id="ce-all">Release all ${unreleased.length} decided to authors</button>` : ""}
       ${fmtPending.length ? `<button class="btn btn-dark btn-sm" id="ce-formats">Send presentation formats (${fmtPending.length})</button>` : ""}
-      ${schedPending.length ? `<button class="btn btn-dark btn-sm" id="ce-scheds">Send date, time and room (${schedPending.length})</button>` : ""}</div>
+</div>
     <h2 style="font-size:1.3rem;margin-top:24px">Waiting for your decision</h2>
     ${waiting.length ? waiting.map((x) => `<div class="panel">${head(x)}
       <div class="split" style="margin-top:12px">${paper(x)}${reviewBlock(x)}</div>
@@ -715,13 +749,12 @@ async function approvals(pane) {
       ${x.decision_message ? `<div class="preview" style="padding:12px;font-size:.92rem;margin-top:8px">${esc(x.decision_message)}</div>` : ""}
       <p style="margin:8px 0 0">${x.state === "sent" ? `<span class="muted">1. Decision released ${esc(fmtET(x.sent_at))}.</span>${noticeSteps(x)}`
         : releaseOpen || x.kind !== "initial" ? `<button class="btn btn-ghost btn-sm" data-send="${x.decision_id}">Release to the author now</button>` : `<span class="muted">Released automatically on ${esc(fmtET(rel))}.</span>`}</p>
-      ${x.state === "sent" && isAcc(x.outcome) && x.format_sent_at && x.response !== "declined" ? slotForm(x) : ""}
       <details style="margin-top:10px"><summary>Paper and review</summary><div class="split" style="margin-top:12px">${paper(x)}${reviewBlock(x)}</div></details></div>`; }).join("")
       : `<div class="card empty">No decisions yet.</div>`}`;
 
   const byId = Object.fromEntries(list.map((x) => [x.decision_id, x]));
   pane.onclick = guard(async (e) => {
-    const t = e.target.closest("[data-pdf],[data-att],[data-send],#ce-all,#ce-formats,#ce-scheds,[data-slot],[data-act]"); if (!t) return;
+    const t = e.target.closest("[data-pdf],[data-att],[data-send],#ce-all,#ce-formats,[data-act]"); if (!t) return;
     if (t.dataset.pdf) return pdfOf(byId[t.dataset.pdf].packet);
     if (t.dataset.att) return openAttachment(byId[t.dataset.att].packet.attachment_path);
     if (t.dataset.send) {
@@ -735,17 +768,6 @@ async function approvals(pane) {
     if (t.id === "ce-formats") {
       if (!confirm(`Send the presentation format (poster or oral) to ${fmtPending.length} accepted author(s)?`)) return;
       const r = await rpc("ce_send_formats"); toast(`${r.sent} format notice(s) sent`); return go("approvals");
-    }
-    if (t.id === "ce-scheds") {
-      if (!confirm(`Send the date, time and room to ${schedPending.length} presenter(s)?`)) return;
-      const r = await rpc("ce_send_schedules"); toast(`${r.sent} schedule notice(s) sent`); return go("approvals");
-    }
-    if (t.dataset.slot) {
-      e.preventDefault();
-      const id = t.dataset.slot, v = (k) => $(`#slot-${k}-${id}`).value || null;
-      if (!v("day")) return toast("Choose the presentation day", true);
-      await rpc("set_presentation_slot", { p_decision: id, p_day: v("day"), p_start: v("start"), p_end: v("end"), p_room: v("room") });
-      toast("Presentation slot saved. Use \"Send date, time and room\" to notify the presenter."); return go("approvals");
     }
     e.preventDefault();
     const f = t.closest(".ce-form"), id = f.dataset.id, x = byId[id];
