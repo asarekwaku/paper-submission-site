@@ -121,6 +121,7 @@ const TABS = [
   ["reviews", "Reviews", () => roles.has("reviewer") && viewAs() !== "chief_editor"],
   ["status", "Paper status", () => ["reviewer", "chief_editor"].some((r) => roles.has(r)) || asOrg()],
   ["submissions", "Submissions", asOrg],
+  ["assign", "Assign papers", () => (roles.has("chief_editor") && viewAs() !== "reviewer") || asOrg()],
   ["approvals", "Chief Editor decisions", () => roles.has("chief_editor") && viewAs() !== "reviewer"],
   ["schedule", "Presentation schedule", asOrg],
   ["content", "Website content", asOrg],
@@ -152,7 +153,7 @@ function go(tab) {
   const pane = $("#pane");
   pane.onclick = null;
   pane.innerHTML = `<p class="loading">Loading…</p>`;
-  ({ status, submissions, reviews, approvals, schedule, content, team })[tab]?.(pane).catch((e) => (pane.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`));
+  ({ status, submissions, reviews, assign, approvals, schedule, content, team })[tab]?.(pane).catch((e) => (pane.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`));
 }
 const count = (k, n) => { const el = $(`[data-count="${k}"]`); if (el) { el.hidden = !n; el.textContent = n; } };
 
@@ -672,6 +673,42 @@ function slotForm(x) {
     <label>Poster number <input type="text" id="slot-pno-${id}" value="${esc(x.poster_number || "")}" placeholder="e.g. 14" style="max-width:90px"></label>`
       : `<label>Session <input type="text" id="slot-session-${id}" value="${esc(x.pres_session || "")}" placeholder="e.g. Session 2B: Traffic Safety" style="max-width:240px"></label>`}
     <button class="btn btn-ghost btn-sm" data-slot="${id}">Save</button></div>`;
+}
+
+// ───────────── Assign papers (Chief Editors and organizers) ─────────────
+let assignAll = false;
+async function assign(pane) {
+  const { papers, reviewers } = await rpc("assign_queue");
+  const open = papers.filter((p) => !p.reviewer_id);
+  count("assign", open.length);
+  const list = assignAll ? papers : open;
+  const opts = (p) => `<option value="">Choose a reviewer…</option>${reviewers.map((u) => `<option value="${u.id}" ${u.id === p.reviewer_id ? "selected" : ""}>${esc(u.name)} (${u.open} open)</option>`).join("")}`;
+  pane.innerHTML = `<h1 style="font-size:1.9rem">Assign papers</h1>
+    <p class="muted">Assign each submitted paper to a reviewer. The reviewer gets an email and sees the paper in their Reviews tab. You can reassign a paper until its decision is sent.</p>
+    <div class="kpis"><div class="kpi"><b style="color:var(--danger)">${open.length}</b><span>Not assigned</span></div>
+      <div class="kpi"><b>${papers.length - open.length}</b><span>Assigned</span></div>
+      <div class="kpi"><b>${reviewers.length}</b><span>Reviewers</span></div></div>
+    <div class="toolbar"><button class="btn btn-sm ${assignAll ? "btn-ghost" : "btn-dark"}" data-v="open">Not assigned (${open.length})</button>
+      <button class="btn btn-sm ${assignAll ? "btn-dark" : "btn-ghost"}" data-v="all">All open papers (${papers.length})</button></div>
+    ${reviewers.length ? "" : `<div class="alert alert-warn">No reviewers yet. An organizer adds them under Team &amp; reviewer pools.</div>`}
+    <div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Current reviewer</th><th>Assign to</th></tr></thead><tbody>
+    ${list.map((p) => `<tr><td class="mono">${esc(p.ref || "—")}</td><td>${esc(p.title || "")}</td>
+      <td>${p.track_id ? `<span class="chip ${trackClass(p.track_id)}"><span class="dot"></span>T${p.track_id}</span>` : "—"}</td>
+      <td>${p.reviewer ? `${esc(p.reviewer)}${p.due_date ? `<br><small class="muted">due ${esc(p.due_date)}</small>` : ""}` : `<span class="muted">Not assigned</span>`}</td>
+      <td><div class="toolbar" style="margin:0;flex-wrap:nowrap"><select id="as-${p.id}" aria-label="Reviewer for ${esc(p.ref)}">${opts(p)}</select>
+        <button class="btn btn-dark btn-sm" data-assign="${p.id}">${p.reviewer_id ? "Reassign" : "Assign"}</button></div></td></tr>`).join("")
+      || `<tr><td colspan="5" class="empty">${assignAll ? "No open papers." : "Every paper has a reviewer."}</td></tr>`}</tbody></table></div>`;
+  pane.onclick = guard(async (e) => {
+    const v = e.target.closest("[data-v]"); if (v) { assignAll = v.dataset.v === "all"; return go("assign"); }
+    const b = e.target.closest("[data-assign]"); if (!b) return;
+    const id = b.dataset.assign, rev = $(`#as-${id}`).value, p = papers.find((x) => x.id === id);
+    if (!rev) return toast("Choose a reviewer", true);
+    if (rev === p.reviewer_id) return toast("That reviewer already has this paper");
+    if (p.reviewer_id && !confirm(`Reassign ${p.ref} from ${p.reviewer}? Their review in progress will be closed.`)) return;
+    b.disabled = true;
+    await rpc("admin_assign", { p_sub: id, p_reviewer: rev });
+    toast(`${p.ref} assigned`); go("assign");
+  });
 }
 
 // ───────────── Presentation schedule (organizer only) ─────────────
