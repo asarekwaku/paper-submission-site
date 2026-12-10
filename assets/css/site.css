@@ -252,6 +252,9 @@ section.block.alt { background: var(--panel); }
 .photo-band p { color: var(--on-dark); margin: .6em 0 0; max-width: 30em; }
 .photo-band .eyebrow { color: var(--gold); }
 .photo-band img { display: block; width: 100%; height: auto; }
+.photo-band.venue-hero { border-top: 0; border-bottom: 4px solid var(--gold); }
+.photo-band.venue-hero h1 { color: #fff; margin: 0; }
+.photo-band.venue-hero img { height: 100%; max-height: 520px; object-fit: cover; }
 @media (max-width: 760px) {
   .photo-band { grid-template-columns: 1fr; }
   .photo-band-text { padding: 44px 24px 36px; }

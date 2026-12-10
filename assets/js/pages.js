@@ -22,7 +22,7 @@ const IMG = {
   program: "1540575467063-178a50c2df87",    // conference audience
   speakers: "1531058020387-3be344556be6",   // lecture hall with audience
   presenters: "1712903911017-7c10a3c4b3e5", // student presenting a poster
-  venue: "1494351651467-29e2791a2cee",      // campus at night
+  venue: "assets/img/venue-clark-hall.jpg", // A. James Clark Hall, the venue (bb's photo)
   clark: "assets/img/clark-hall.jpg",       // A. James Clark Hall and the engineering complex (bb's photo)
   tracks: [
     "1570179011638-67891aa17942",           // light trails: data and ITS
@@ -291,7 +291,14 @@ function presenters({ settings: s, content }) {
 // ── Venue & contact ──
 function venue({ settings: s, content }) {
   $("#main").innerHTML = `
-  ${banner(IMG.venue, esc(s.venue), esc(s.venue_detail))}
+  <section class="photo-band venue-hero">
+    <div class="photo-band-text">
+      <p class="eyebrow">Conference venue</p>
+      <h1>${esc(s.venue)}</h1>
+      <p>${esc(s.venue_detail)}</p>
+    </div>
+    <img src="${url(IMG.venue)}" alt="A. James Clark Hall at the University of Maryland, College Park" width="1034" height="514">
+  </section>
   <section class="block"><div class="wrap grid grid-2" style="gap:40px;align-items:start">
     <div class="prose">
       <h2>Getting here</h2>
