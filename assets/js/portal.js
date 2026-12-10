@@ -29,6 +29,14 @@ export async function portal(view) {
   });
   if (!s) return;
   if (location.hash.includes("access_token")) history.replaceState(null, "", location.pathname + location.search);
+  // One login for everyone: staff who logged in from the header go to their workspace.
+  if (view === "dashboard" && (qs.get("login") === "1" || sessionStorage.getItem("mastc-login") === "1")) {
+    sessionStorage.removeItem("mastc-login");
+    let data = null;
+    try { ({ data } = await (await db()).rpc("my_roles")); } catch { /* not staff */ }
+    if (data?.roles?.length) return location.replace(url("staff/index.html"));
+    history.replaceState(null, "", location.pathname);
+  }
   const fn = { dashboard, edit, detail }[view];
   try { await fn(pub, s); } catch (e) {
     main().innerHTML = `<div class="wrap" style="padding:48px 24px"><div class="alert alert-error">${esc(e.message)}</div>

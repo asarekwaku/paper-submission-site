@@ -75,14 +75,14 @@ export function notConfigured(el) {
 }
 
 // Renders the sign-in box into `el`. Resolves when the user is signed in.
-export function signIn(el, { heading = "Sign in to the student portal", intro = "", staff = false } = {}) {
+export function signIn(el, { heading = "Log in", intro = "", staff = false } = {}) {
   return new Promise(async (resolve) => {
     const c = await db();
     if (!c) return notConfigured(el);
     el.innerHTML = `<section class="block"><div class="wrap auth-box">
-      <span class="eyebrow">${staff ? "Organizers" : "Student Portal"}</span>
+      <span class="eyebrow">${staff ? "Organizers" : "MASTC 2027"}</span>
       <h1 style="font-size:2rem">${esc(heading)}</h1>
-      <p class="muted">${intro || "Enter your email address. We'll email you a one-time code. No password needed."}</p>
+      <p class="muted">${intro || (staff ? "" : "Students, reviewers and organizers all log in here. ") + "Enter your email address. We'll email you a one-time code. No password needed."}</p>
       <div id="auth-msg" role="alert" aria-live="assertive"></div>
       <div id="oauth" class="oauth" hidden>
         <div class="oauth-buttons"></div>
@@ -100,7 +100,7 @@ export function signIn(el, { heading = "Sign in to the student portal", intro = 
         <button class="btn btn-primary" style="width:100%">Verify and continue</button>
         <p style="margin:14px 0 0;text-align:center"><button type="button" class="btn-link" id="restart">Use a different email</button></p>
       </form>
-      ${staff ? "" : `<p class="muted" style="font-size:.88rem;margin-top:16px">Organizer? <a href="${url("staff/index.html")}">Use the staff sign-in</a>.</p>`}
+      ${staff ? "" : `<p class="muted" style="font-size:.88rem;margin-top:16px">Reviewers, Chief Editors and organizers go straight to the staff workspace after logging in.</p>`}
     </div></section>`;
     const msg = el.querySelector("#auth-msg");
     const fe = el.querySelector("#f-email"), fc = el.querySelector("#f-code");
