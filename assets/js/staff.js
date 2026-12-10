@@ -422,7 +422,7 @@ async function status(pane) {
       <button class="btn btn-sm ${statusView === "all" ? "btn-dark" : "btn-ghost"}" data-view="all" role="tab" aria-selected="${statusView === "all"}">All papers (${all.length})</button></div>
     <p class="muted">${statusView === "mine"
       ? `Papers you are working on: ${[isReviewer ? "the ones assigned to you as reviewer" : "", roles.has("chief_editor") ? "the ones waiting for a Chief Editor or that you decided or gave feedback on" : ""].filter(Boolean).join(", and ")}.`
-      : "Where every paper stands: who is reviewing it, whether the review is done and forwarded to the Chief Editor, whether the Chief Editor has decided, and whether the author has been told."}</p>
+      : "Where every paper stands: who is reviewing it, whether the review is done and forwarded to the Chief Editor, whether the Chief Editor has decided, whether the author has been told, and the presentation details once the organizer has sent them."}</p>
     <div class="kpis">
       <div class="kpi"><b>${k.total}</b><span>Papers</span></div>
       <div class="kpi"><b>${k.none}</b><span>Awaiting a reviewer</span></div>
@@ -438,7 +438,7 @@ async function status(pane) {
         <option value="ce">With Chief Editor</option><option value="acc">Accepted</option><option value="rej">Rejected</option><option value="withdrawn">Withdrawn</option></select>
 
     </div>
-    <div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Reviewer</th><th>Review</th><th>Chief Editor</th><th>Sent to author</th><th>Paper status</th></tr></thead><tbody id="sb-tb"></tbody></table></div>
+    <div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Reviewer</th><th>Review</th><th>Chief Editor</th><th>Sent to author</th><th>Paper status</th><th>Presentation</th></tr></thead><tbody id="sb-tb"></tbody></table></div>
     <p class="muted" id="sb-n" style="font-size:.88rem"></p>`;
   const match = (r, f) => ({
     none: !r.reviewer && !r.ce_done && r.status !== "withdrawn", reviewing: r.reviewer && !r.review_done && !r.ce_done && r.status !== "withdrawn",
@@ -460,8 +460,10 @@ async function status(pane) {
         <td>${r.ce_done ? `<span class="badge-yes">Decided</span><br><small class="muted">${esc(OUTCOME[r.final] || "")}${r.recommended && isAcc(r.recommended) !== isAcc(r.final) ? " (changed)" : ""}</small>`
           : r.review_done ? "Pending" : r.ce_feedback ? "Feedback sent" : "—"}</td>
         <td>${r.sent_at ? `<span class="badge-yes">Yes</span><br><small class="muted">${esc(fmtET(r.sent_at))}</small>` : r.status === "withdrawn" ? "—" : "Not yet"}</td>
-        <td><span class="${cls}">${esc(st)}</span>${sub ? `<br><small class="muted">${esc(sub)}</small>` : ""}${r.response ? `<br><small class="muted">presenter ${esc(r.response)}</small>` : ""}</td></tr>`;
-    }).join("") || `<tr><td colspan="8" class="empty">No papers match.</td></tr>`;
+        <td><span class="${cls}">${esc(st)}</span>${sub ? `<br><small class="muted">${esc(sub)}</small>` : ""}${r.response ? `<br><small class="muted">presenter ${esc(r.response)}</small>` : ""}</td>
+        <td>${r.pres ? `<strong>${r.final === "accepted_oral" ? "Oral" : "Poster"}</strong><br><small>${esc(fmtDay(r.pres.day))}${r.pres.start ? `, ${esc(hhmm(r.pres.start))}${r.pres.end ? `–${esc(hhmm(r.pres.end))}` : ""}` : ""}${r.pres.room ? `<br>${esc(r.pres.room)}` : ""}${r.pres.session ? `<br>${esc(r.pres.session)}` : ""}${r.pres.pres_zone ? `<br>Zone ${esc(r.pres.pres_zone)}` : ""}${r.pres.poster_number ? `, poster ${esc(r.pres.poster_number)}` : ""}</small>`
+          : r.ce_done && isAcc(r.final) && r.sent_at ? `<small class="muted">Details not sent yet</small>` : "—"}</td></tr>`;
+    }).join("") || `<tr><td colspan="9" class="empty">No papers match.</td></tr>`;
     $("#sb-n").textContent = `${list.length} of ${rows.length} shown`;
   };
   $$(".toolbar input, .toolbar select", pane).forEach((x) => x.addEventListener("input", draw));
@@ -653,8 +655,7 @@ const hhmm = (t) => (t ? String(t).slice(0, 5) : "");
 function noticeSteps(x) {
   if (!isAcc(x.outcome)) return "";
   if (x.response === "declined") return `<br><span class="badge-no">Presenter declined</span>`;
-  return `<br><span class="muted">2. Presentation format: ${x.format_sent_at ? `sent ${esc(fmtET(x.format_sent_at))}` : "not sent yet"}.</span>
-    <br><span class="muted">3. Date, time and room: ${x.schedule_sent_at ? `sent ${esc(fmtET(x.schedule_sent_at))}` : x.pres_day ? "set, not sent yet" : "not set yet"}.</span>
+  return `<br><span class="muted">2. Presentation details (oral or poster, date, time, venue), sent by the organizer: ${x.schedule_sent_at ? `sent ${esc(fmtET(x.schedule_sent_at))}` : "not sent yet"}.</span>
     ${x.response === "confirmed" ? `<br><span class="badge-yes">Presenter confirmed</span>` : ""}`;
 }
 function slotForm(x) {
@@ -663,38 +664,42 @@ function slotForm(x) {
     <label>Day <select id="slot-day-${id}"><option value="">Choose…</option>${days.map((d) => `<option value="${d}" ${x.pres_day === d ? "selected" : ""}>${esc(fmtDay(d))}</option>`).join("")}</select></label>
     <label>Start <input type="time" id="slot-start-${id}" value="${hhmm(x.pres_start)}"></label>
     <label>End <input type="time" id="slot-end-${id}" value="${hhmm(x.pres_end)}"></label>
-    <label>Room <input type="text" id="slot-room-${id}" value="${esc(x.pres_room || "")}" placeholder="e.g. Zupnik Hall 1202" style="max-width:200px"></label>
-    <button class="btn btn-ghost btn-sm" data-slot="${id}">Save slot</button></div>`;
+    <label>Venue / room <input type="text" id="slot-room-${id}" value="${esc(x.pres_room || "")}" placeholder="e.g. Zupnik Hall 1202" style="max-width:200px"></label>
+    ${x.outcome === "accepted_poster"
+      ? `<label>Zone <input type="text" id="slot-zone-${id}" value="${esc(x.pres_zone || "")}" placeholder="e.g. B" style="max-width:90px"></label>
+    <label>Poster number <input type="text" id="slot-pno-${id}" value="${esc(x.poster_number || "")}" placeholder="e.g. 14" style="max-width:90px"></label>`
+      : `<label>Session <input type="text" id="slot-session-${id}" value="${esc(x.pres_session || "")}" placeholder="e.g. Session 2B: Traffic Safety" style="max-width:240px"></label>`}
+    <button class="btn btn-ghost btn-sm" data-slot="${id}">Save</button></div>`;
 }
 
 // ───────────── Presentation schedule (organizer only) ─────────────
 async function schedule(pane) {
   const list = (await rpc("schedule_queue")).filter((x) => x.response !== "declined");
-  const ready = list.filter((x) => x.format_sent_at && x.pres_day && !x.schedule_sent_at);
+  const ready = list.filter((x) => x.pres_day && !x.schedule_sent_at);
   pane.innerHTML = `<h1 style="font-size:1.9rem">Presentation schedule</h1>
-    <p class="muted">Accepted papers whose decision has been released. Set each one's day, time and room, then send them to the presenters. A slot can be set once the presentation format has been sent.</p>
+    <p class="muted">Accepted papers whose decision has been released. For each one set the day, time and venue (plus the session for oral presentations, or the zone and poster number for posters), then send the presentation details. The email tells the author whether it is an oral or poster presentation, with all these details.</p>
     <div class="kpis"><div class="kpi"><b>${list.length}</b><span>Accepted</span></div>
       <div class="kpi"><b>${list.filter((x) => !x.pres_day).length}</b><span>No slot yet</span></div>
       <div class="kpi"><b>${ready.length}</b><span>Set, not sent</span></div>
       <div class="kpi"><b>${list.filter((x) => x.schedule_sent_at).length}</b><span>Sent</span></div></div>
-    <div class="toolbar">${ready.length ? `<button class="btn btn-dark btn-sm" id="sc-send">Send date, time and room (${ready.length})</button>` : ""}</div>
+    <div class="toolbar">${ready.length ? `<button class="btn btn-dark btn-sm" id="sc-send">Send presentation details (${ready.length})</button>` : ""}</div>
     ${list.length ? list.map((x) => `<div class="panel">
       <span class="eyebrow">${esc(x.ref)} · ${esc(OUTCOME[x.outcome] || x.outcome)}</span><h3 style="margin:0">${esc(x.title || "")}</h3>
       <p class="muted" style="margin:6px 0 0">Presenting: ${esc(x.presenters || "—")}${x.response === "confirmed" ? ` · <span class="badge-yes">Presenter confirmed</span>` : ""}</p>
-      <p class="muted" style="margin:6px 0 0">${x.schedule_sent_at ? `Date, time and room sent ${esc(fmtET(x.schedule_sent_at))}.` : x.pres_day ? "Slot set, not sent yet." : "No slot yet."}</p>
-      ${x.format_sent_at ? slotForm(x) : `<p class="muted" style="margin:6px 0 0">Waiting for the presentation format to be sent.</p>`}</div>`).join("")
+      <p class="muted" style="margin:6px 0 0">${x.schedule_sent_at ? `Presentation details sent ${esc(fmtET(x.schedule_sent_at))}.` : x.pres_day ? "Details set, not sent yet." : "No details yet."}</p>
+      ${slotForm(x)}</div>`).join("")
       : `<div class="card empty">No accepted papers have been released yet.</div>`}`;
   pane.onclick = guard(async (e) => {
     const t = e.target.closest("#sc-send,[data-slot]"); if (!t) return;
     e.preventDefault();
     if (t.id === "sc-send") {
-      if (!confirm(`Send the date, time and room to ${ready.length} presenter(s)?`)) return;
-      const r = await rpc("ce_send_schedules"); toast(`${r.sent} schedule notice(s) sent`); return go("schedule");
+      if (!confirm(`Send the presentation details to ${ready.length} author(s)?`)) return;
+      const r = await rpc("ce_send_schedules"); toast(`${r.sent} presentation detail email(s) sent`); return go("schedule");
     }
-    const id = t.dataset.slot, v = (k) => $(`#slot-${k}-${id}`).value || null;
+    const id = t.dataset.slot, v = (k) => $(`#slot-${k}-${id}`)?.value || null;
     if (!v("day")) return toast("Choose the presentation day", true);
-    await rpc("set_presentation_slot", { p_decision: id, p_day: v("day"), p_start: v("start"), p_end: v("end"), p_room: v("room") });
-    toast("Slot saved. Use \"Send date, time and room\" to notify the presenter."); go("schedule");
+    await rpc("set_presentation_slot", { p_decision: id, p_day: v("day"), p_start: v("start"), p_end: v("end"), p_room: v("room"), p_zone: v("zone"), p_poster_no: v("pno"), p_session: v("session") });
+    toast("Saved. Use \"Send presentation details\" to email the author."); go("schedule");
   });
 }
 
@@ -730,14 +735,14 @@ async function approvals(pane) {
   pane.innerHTML = `<h1 style="font-size:1.9rem">Chief Editor decisions</h1>
     <p class="muted">Read the paper and the reviewer's review. Either make the final decision yourself, or send feedback with your decision to the reviewer, who accepts it (making it final) or revises the review.
       ${rel ? `Final decisions are released to authors automatically on ${esc(fmtET(rel))}${releaseOpen ? " (now open)" : ""}.` : ""}
-      ${staged ? `Authors get three notices: the decision, then the presentation format (poster or oral)${fmtRel ? `, sent automatically on ${esc(fmtET(fmtRel))}` : ""}, then the date, time and room, which the organizer sets.` : "Authors get the decision and presentation format in one notice, then the date, time and room, which the organizer sets."}</p>
+      Authors get two emails: the decision, then the presentation details (oral or poster, date, time and venue), which the organizer sends.</p>
     <div class="kpis"><div class="kpi"><b>${waiting.length}</b><span>Waiting for your decision</span></div>
       <div class="kpi"><b>${back.length}</b><span>Feedback with reviewer</span></div>
       <div class="kpi"><b>${unreleased.length}</b><span>Decided, not yet released</span></div>
       <div class="kpi"><b>${decided.filter((x) => x.state === "sent").length}</b><span>Released to authors</span></div></div>
     <div class="toolbar">
       ${unreleased.length && releaseOpen ? `<button class="btn btn-dark btn-sm" id="ce-all">Release all ${unreleased.length} decided to authors</button>` : ""}
-      ${fmtPending.length ? `<button class="btn btn-dark btn-sm" id="ce-formats">Send presentation formats (${fmtPending.length})</button>` : ""}
+
 </div>
     <h2 style="font-size:1.3rem;margin-top:24px">Waiting for your decision</h2>
     ${waiting.length ? waiting.map((x) => `<div class="panel">${head(x)}

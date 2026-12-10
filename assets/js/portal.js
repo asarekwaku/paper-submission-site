@@ -366,11 +366,11 @@ async function detail({ settings, tracks }, s) {
           ${dec.headline ? `<p><strong>${esc(dec.headline)}</strong></p>` : ""}
           ${dec.message ? `<p style="margin-bottom:.3em"><strong>Reviewer feedback</strong></p>${paras(dec.message)}` : ""}
           ${dec.schedule ? `<div class="callout"><strong>Your presentation.</strong><br>${esc(fmtDayLong(dec.schedule.day))}${dec.schedule.start ? `, ${esc(hm(dec.schedule.start))}${dec.schedule.end ? `–${esc(hm(dec.schedule.end))}` : ""} ET` : ""}
-            <br>Room: ${esc(dec.schedule.room || "to be announced")} · ${esc(settings.venue)}, ${esc(settings.venue_detail)}</div>` : ""}
+            <br>Venue: ${esc(dec.schedule.room || "room to be announced")} · ${esc(settings.venue)}, ${esc(settings.venue_detail)}
+            ${dec.schedule.session ? `<br>Session: ${esc(dec.schedule.session)}` : ""}${dec.schedule.zone ? `<br>Zone: ${esc(dec.schedule.zone)}` : ""}${dec.schedule.poster_number ? `<br>Poster number: ${esc(dec.schedule.poster_number)}` : ""}</div>` : ""}
           ${accepted ? `<div class="callout"><strong>Next steps.</strong> ${dec.response ? `You ${dec.response === "confirmed" ? "confirmed" : "declined"} this presentation on ${esc(fmtET(dec.responded_at))}.`
               : `Please confirm or decline by <strong>${esc(fmtCutoff(dec.confirm_deadline))}</strong>.`}
-            ${dec.schedule ? "" : dec.format_sent_at ? `<br>The date, time and room of your ${dec.outcome === "accepted_oral" ? "oral presentation" : "poster"} will be sent to you in a separate notice.`
-              : `<br>We will tell you separately whether you will present a poster or give an oral presentation, followed by the date, time and room.`}
+            ${dec.schedule ? "" : `<br>Further details on whether you will give a poster or an oral presentation, with the date, time and venue, will be communicated to you shortly.`}
             ${settings.registration_url ? `<br>Register for the conference: <a href="${esc(settings.registration_url)}" target="_blank" rel="noopener">registration page</a>.` : "<br>The registration link will be shared when registration opens."}
             <br>Presenter materials: see <a href="${url("presenters.html")}">Presenter Information</a>.</div>` : ""}
           ${canRespond ? `<div class="toolbar"><button class="btn btn-primary" id="confirm">Confirm I will present</button><button class="btn btn-ghost" id="decline">Decline</button></div>` : ""}
