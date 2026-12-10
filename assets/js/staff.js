@@ -247,9 +247,9 @@ async function submissions(pane) {
     const list = filtered();
     const packets = await rpc("staff_packets", { p_ids: list.map((r) => r.id), p_purpose: "csv" });
     const byId = Object.fromEntries(packets.map((p) => [p.id, p]));
-    const head = ["submission_id", "version", "title", "track", "secondary_topic", "authors", "corresponding_email", "presenters", "student_status", "status", "review_state", "reviewer", "decision", "confirmation", "submitted_at"];
+    const head = ["submission_id", "version", "title", "track", "secondary_topic", "authors", "corresponding_email", "presenters", "status", "review_state", "reviewer", "decision", "confirmation", "submitted_at"];
     const csv = [head, ...list.map((r) => { const p = byId[r.id] || {}; return [r.ref, r.version, r.title, trackName(PUB.tracks, r.track_id), p.secondary_topic, (p.authors || []).map((a) => personName(a) + (a.affiliation ? ` (${a.affiliation})` : "")).join("; "),
-      p.authors?.[p.corresponding]?.email || "", presentersOf(p), STATUS[p.student_status] || "", r.status, STATE[r.review_state], r.reviewer, r.decision?.outcome ? OUTCOME[r.decision.outcome] : "", r.decision?.response || "", r.submitted_at]; })]
+      p.authors?.[p.corresponding]?.email || "", presentersOf(p), r.status, STATE[r.review_state], r.reviewer, r.decision?.outcome ? OUTCOME[r.decision.outcome] : "", r.decision?.response || "", r.submitted_at]; })]
       .map((row) => row.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
     save(new Blob(["﻿" + csv], { type: "text/csv" }), `mastc2027_submissions_${new Date().toISOString().slice(0, 10)}.csv`);
   }));
@@ -600,7 +600,7 @@ function reviewForm(a, el) {
   }));
   $("#r-accept-ce")?.addEventListener("click", guard(async () => {
     if (!confirm(`Accept the Chief Editor's decision (${CE_DECISION[d.ce_proposed_outcome]})? It becomes the final decision.`)) return;
-    const res = await rpc("reviewer_accept_feedback", { p_assignment: a.assignment_id });
+    const res = await rpc("reviewer_accept_feedback", { p_assignment: a.assignment_id, p_email: $("#r-email")?.value || null });
     toast(res.released ? "Decision is final and the author has been notified" : "Decision is final. It goes to the author automatically on the decision date.");
     openAssignment = null; reload();
   }));
@@ -707,8 +707,6 @@ async function approvals(pane) {
   const back = list.filter((x) => x.state === "changes_requested");
   const unreleased = decided.filter((x) => x.state === "approved");
   const staged = PUB.settings.staged_notices !== false;
-  const fmtPending = decided.filter((x) => x.state === "sent" && /^accepted_/.test(x.outcome) && !x.format_sent_at && x.response !== "declined");
-  const fmtRel = PUB.settings.formats_release_at;
   const rel = PUB.settings.decisions_release_at;
   const releaseOpen = !rel || Date.now() >= new Date(rel).getTime();
   count("approvals", waiting.length);
@@ -781,7 +779,7 @@ async function approvals(pane) {
 
   const byId = Object.fromEntries(list.map((x) => [x.decision_id, x]));
   pane.onclick = guard(async (e) => {
-    const t = e.target.closest("[data-pdf],[data-att],[data-send],#ce-all,#ce-formats,[data-act]"); if (!t) return;
+    const t = e.target.closest("[data-pdf],[data-att],[data-send],#ce-all,[data-act]"); if (!t) return;
     if (t.dataset.pdf) return pdfOf(byId[t.dataset.pdf].packet);
     if (t.dataset.att) return openAttachment(byId[t.dataset.att].packet.attachment_path);
     if (t.dataset.send) {
@@ -791,10 +789,6 @@ async function approvals(pane) {
     if (t.id === "ce-all") {
       if (!confirm(`Release ${unreleased.length} decision(s) to the authors now? Each author gets one email.`)) return;
       const r = await rpc("ce_send_all"); toast(`${r.sent} decision(s) released`); return go("approvals");
-    }
-    if (t.id === "ce-formats") {
-      if (!confirm(`Send the presentation format (poster or oral) to ${fmtPending.length} accepted author(s)?`)) return;
-      const r = await rpc("ce_send_formats"); toast(`${r.sent} format notice(s) sent`); return go("approvals");
     }
     e.preventDefault();
     const f = t.closest(".ce-form"), id = f.dataset.id, x = byId[id];
@@ -820,7 +814,7 @@ async function approvals(pane) {
 
 // ───────────── Content (communications editor) ─────────────
 const ET_FIELDS = [["call_opens", "Call opens"], ["deadline", "Submissions close (exclusive: use 12:00 a.m. the day after the published deadline)"],
-  ["late_opens", "Late window opens"], ["late_closes", "Late window closes (exclusive)"], ["decisions_release_at", "Decisions released automatically on"], ["formats_release_at", "Presentation formats (poster/oral) sent automatically on (blank = Chief Editor sends them)"], ["confirm_deadline", "Presenter confirmation closes (exclusive)"]];
+  ["late_opens", "Late window opens"], ["late_closes", "Late window closes (exclusive)"], ["decisions_release_at", "Decisions released automatically on"], ["confirm_deadline", "Presenter confirmation closes (exclusive)"]];
 
 async function content(pane) {
   const [{ data: st }, { data: blocks }, { data: spk }, { data: ses }, { data: ms }, { data: tr }] = await Promise.all([

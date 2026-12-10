@@ -363,8 +363,9 @@ async function detail({ settings, tracks }, s) {
         ${dec ? `<div class="panel" style="border:2px solid var(--ink)">
           <p class="eyebrow">Decision sent ${esc(fmtET(dec.sent_at))}</p>
           <h2 style="font-size:1.6rem">${esc(OUTCOME[dec.outcome] || dec.outcome)}</h2>
+          ${dec.email ? `<div class="preview" style="padding:16px">${paras(dec.email)}</div>` : `
           ${dec.headline ? `<p><strong>${esc(dec.headline)}</strong></p>` : ""}
-          ${dec.message ? `<p style="margin-bottom:.3em"><strong>Reviewer feedback</strong></p>${paras(dec.message)}` : ""}
+          ${dec.message ? `<p style="margin-bottom:.3em"><strong>Reviewer feedback</strong></p>${paras(dec.message)}` : ""}`}
           ${dec.schedule ? `<div class="callout"><strong>Your presentation.</strong><br>${esc(fmtDayLong(dec.schedule.day))}${dec.schedule.start ? `, ${esc(hm(dec.schedule.start))}${dec.schedule.end ? `–${esc(hm(dec.schedule.end))}` : ""} ET` : ""}
             <br>Venue: ${esc(dec.schedule.room || "room to be announced")} · ${esc(settings.venue)}, ${esc(settings.venue_detail)}
             ${dec.schedule.session ? `<br>Session: ${esc(dec.schedule.session)}` : ""}${dec.schedule.zone ? `<br>Zone: ${esc(dec.schedule.zone)}` : ""}${dec.schedule.poster_number ? `<br>Poster number: ${esc(dec.schedule.poster_number)}` : ""}</div>` : ""}
