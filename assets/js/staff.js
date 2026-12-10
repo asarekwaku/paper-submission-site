@@ -41,7 +41,7 @@ const STATE = { queue: "Track queue", assigned: "Assigned", awaiting_ce: "Awaiti
 const CRIT = [["relevance", "Relevance"], ["objective", "Problem & objective"], ["method", "Method"], ["findings", "Findings & readiness"], ["clarity", "Clarity"]];
 const STATUS = { undergraduate: "Undergraduate", masters: "Master's", doctoral: "Doctoral" };
 
-let C, PUB, ME, roles = new Set(), active;
+let C, PUB, ME, UID, roles = new Set(), active;
 const rpc = async (name, args) => { const { data, error } = await C.rpc(name, args); if (error) throw new Error(error.message); return data; };
 const guard = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { toast(e.message, true); } };
 
@@ -61,6 +61,10 @@ export async function staff() {
     return $("#so").addEventListener("click", signOut);
   }
   if (roles.has("admin") && ME.mfa_required && !ME.admin_ok) { await mfa(main, s); ME = await rpc("my_roles"); }
+  // One browser holds one sign-in. If another tab signs in as someone else (or signs out),
+  // reload so this page never shows one person's name while loading another person's data.
+  UID = s.user.id;
+  C.auth.onAuthStateChange((_e, sess) => { if ((sess?.user?.id || null) !== UID) location.reload(); });
   shell(main, s);
 }
 
@@ -146,7 +150,9 @@ function shell(main, s) {
   go(tabs.some(([k]) => k === wanted) ? wanted : tabs[0]?.[0]);
 }
 
-function go(tab) {
+async function go(tab) {
+  const { data } = await C.auth.getSession();
+  if ((data.session?.user?.id || null) !== UID) return location.reload();
   active = tab;
   $$(".staff-nav button[data-tab]").forEach((b) => b.setAttribute("aria-current", b.dataset.tab === tab));
   history.replaceState(null, "", `?tab=${tab}`);
