@@ -98,7 +98,7 @@ export function signIn(el, { heading = "Log in", intro = "", staff = false, subm
           <label class="check" style="margin-right:18px"><input type="radio" name="who" value="new" checked> First time submitting</label>
           <label class="check"><input type="radio" name="who" value="back"> I've submitted before</label></div>
         <p class="muted" id="who-text">${WHO.new}</p>`
-      : `<p class="muted">${intro || "Authors, reviewers, Chief Editors and organizers all log in here. " + "Enter your email address. We'll email you a one-time code. No password needed."}</p>`}
+      : `<p class="muted">${intro || "You'll receive a one-time code."}</p>`}
       <div class="field" style="margin:0 0 14px" ${submit ? "hidden" : ""}><span class="label" style="font-weight:600">Log in as</span>
         <div class="toolbar" role="radiogroup" aria-label="Log in as" style="margin:6px 0 0">
           ${ROLES.map(([k, l]) => `<label class="check" style="margin-right:16px"><input type="radio" name="login-as" value="${k}" ${k === loginAs(staff) ? "checked" : ""}> ${l}</label>`).join("")}</div></div>
