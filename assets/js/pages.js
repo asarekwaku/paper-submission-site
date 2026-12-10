@@ -152,6 +152,14 @@ function home({ settings: s, tracks, milestones, content, sessions }) {
     </div>
   </section>
 
+  <section class="photo-band" style="--img:url('${url("assets/img/cee-building.jpg")}')">
+    <div class="wrap">
+      <p class="eyebrow">Your hosts</p>
+      <h2>Hosted by UMD Civil and Environmental Engineering</h2>
+      <p>The Department of Civil and Environmental Engineering at the University of Maryland, College Park, welcomes students from across the Mid-Atlantic.</p>
+    </div>
+  </section>
+
   <section class="cta-band">
     <div class="wrap">
       <div><h2>${w.open ? "Ready to submit?" : "Follow your submission"}</h2>
