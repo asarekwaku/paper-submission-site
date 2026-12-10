@@ -178,59 +178,58 @@ async function submissions(pane) {
   const isAdmin = roles.has("admin") && ME.admin_ok;
   const k = {
     total: rows.filter((r) => r.status !== "withdrawn").length,
-    queue: rows.filter((r) => r.review_state === "queue").length,
-    pending: rows.filter((r) => ["assigned", "changes_requested"].includes(r.review_state)).length,
-    awaiting: rows.filter((r) => r.review_state === "awaiting_ce").length,
-    sent: rows.filter((r) => r.review_state === "sent").length,
-    confirmed: rows.filter((r) => r.decision?.response === "confirmed").length,
+    late: rows.filter((r) => r.window === "late" && r.status !== "withdrawn").length,
+    flagged: rows.filter((r) => r.screening?.outcome === "flagged" && r.status !== "withdrawn").length,
+    unscreened: rows.filter((r) => r.status === "submitted" && !r.screening?.outcome).length,
+    clar: rows.filter((r) => r.clarification && !r.clarification.responded_at).length,
+    withdrawn: rows.filter((r) => r.status === "withdrawn").length,
   };
-  count("submissions", k.queue);
+  const queued = rows.filter((r) => r.review_state === "queue").length;
+  count("submissions", k.unscreened);
   pane.innerHTML = `<h1 style="font-size:1.9rem">Submissions</h1>
+    <p class="muted">What authors sent in: open a paper to read the abstract and PDF, screen it, or ask the author for a clarification. Export the list or download the PDFs here. To follow a paper through review, decision and presentation, use <strong>Paper status</strong>. To give it a reviewer, use <strong>Assign papers</strong>.</p>
     <div class="kpis">
       <div class="kpi"><b>${k.total}</b><span>Active submissions</span></div>
-      <div class="kpi"><b style="color:var(--danger)">${k.queue}</b><span>Unassigned (track queue)</span></div>
-      <div class="kpi"><b>${k.pending}</b><span>Reviews pending</span></div>
-      <div class="kpi"><b>${k.awaiting}</b><span>Awaiting Chief Editor</span></div>
-      <div class="kpi"><b>${k.sent}</b><span>Decisions sent</span></div>
-      <div class="kpi"><b>${k.confirmed}</b><span>Presenters confirmed</span></div>
+      <div class="kpi"><b>${k.late}</b><span>Late window</span></div>
+      <div class="kpi"><b>${k.unscreened}</b><span>Not screened yet</span></div>
+      <div class="kpi"><b style="color:var(--danger)">${k.flagged}</b><span>Flagged in screening</span></div>
+      <div class="kpi"><b>${k.clar}</b><span>Clarifications open</span></div>
+      <div class="kpi"><b>${k.withdrawn}</b><span>Withdrawn</span></div>
     </div>
     <div class="toolbar">
-      <input type="search" id="q" placeholder="Search ID or title" aria-label="Search by submission ID or title">
+      <input type="search" id="q" placeholder="Search ID, title or author email" aria-label="Search by submission ID, title or author email">
       <select id="f-track" aria-label="Track"><option value="">All tracks</option>${PUB.tracks.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join("")}</select>
-      <select id="f-state" aria-label="Review status"><option value="">All review states</option>${Object.entries(STATE).filter(([k]) => k !== "none").map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}<option value="withdrawn">Withdrawn</option></select>
-      <select id="f-rev" aria-label="Reviewer"><option value="">All reviewers</option>${reviewers.map((u) => `<option value="${u.id}">${esc(u.name || u.email)}</option>`).join("")}</select>
-      <select id="f-dec" aria-label="Decision"><option value="">Any decision</option>${Object.entries(OUTCOME).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
-      <select id="f-conf" aria-label="Confirmation"><option value="">Any confirmation</option><option value="confirmed">Confirmed</option><option value="declined">Declined</option><option value="pending">Awaiting response</option></select>
+      <select id="f-show" aria-label="Show"><option value="">All active</option><option value="unscreened">Not screened yet</option><option value="flagged">Flagged</option><option value="clar">Clarification open</option><option value="late">Late window</option><option value="withdrawn">Withdrawn</option></select>
       ${isAdmin ? `<span style="flex:1"></span><button class="btn btn-ghost btn-sm" id="zip">Download PDFs (ZIP)</button><button class="btn btn-ghost btn-sm" id="csv">Export CSV</button>
-        ${k.queue ? `<button class="btn btn-dark btn-sm" id="route">Route queued abstracts</button>` : ""}` : ""}
+        ${queued ? `<button class="btn btn-dark btn-sm" id="route">Route queued abstracts (${queued})</button>` : ""}` : ""}
     </div>
-    <div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Reviewer</th><th>Review</th><th>Decision</th><th>Confirmation</th></tr></thead><tbody id="tb"></tbody></table></div>
+    <div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Submitted by</th><th>Submitted</th><th>Version</th><th>Screening</th></tr></thead><tbody id="tb"></tbody></table></div>
     <p class="muted" id="n" style="font-size:.88rem"></p>
     <dialog id="det"><div class="dlg-body" id="det-body"></div><div class="dlg-foot"><button class="btn btn-ghost" id="det-close">Close</button></div></dialog>`;
 
   const filtered = () => {
-    const q = $("#q").value.trim().toLowerCase(), t = $("#f-track").value, st = $("#f-state").value, rv = $("#f-rev").value, dc = $("#f-dec").value, cf = $("#f-conf").value;
-    return rows.filter((r) => (!q || (r.ref || "").toLowerCase().includes(q) || (r.title || "").toLowerCase().includes(q))
-      && (!t || String(r.track_id) === t) && (!st || (st === "withdrawn" ? r.status === "withdrawn" : r.review_state === st && r.status !== "withdrawn"))
-      && (!rv || r.reviewer_id === rv) && (!dc || r.decision?.outcome === dc)
-      && (!cf || (cf === "pending" ? r.decision?.state === "sent" && /accepted/.test(r.decision.outcome) && !r.decision.response : r.decision?.response === cf)));
+    const q = $("#q").value.trim().toLowerCase(), t = $("#f-track").value, sh = $("#f-show").value;
+    const show = {
+      "": (r) => r.status !== "withdrawn",
+      unscreened: (r) => r.status === "submitted" && !r.screening?.outcome,
+      flagged: (r) => r.status !== "withdrawn" && r.screening?.outcome === "flagged",
+      clar: (r) => r.clarification && !r.clarification.responded_at,
+      late: (r) => r.status !== "withdrawn" && r.window === "late",
+      withdrawn: (r) => r.status === "withdrawn",
+    }[sh];
+    return rows.filter((r) => (!q || [r.ref, r.title, r.owner_email].some((x) => (x || "").toLowerCase().includes(q)))
+      && (!t || String(r.track_id) === t) && show(r));
   };
-  // Bulk assignment covers papers whose review isn't finished yet. Papers already
-  // reviewed or decided can still be reassigned one at a time from their detail view.
-  const sel = new Set();
-  let shown = [];
-  const assignable = (r) => r.status === "submitted" && !r.review_done;
   const draw = () => {
     const list = filtered();
-    shown = list;
     $("#tb").innerHTML = list.map((r) => `<tr class="clickable" data-id="${r.id}" tabindex="0">
       <td class="mono">${esc(r.ref)}${r.window === "late" ? ` <span class="chip">late</span>` : ""}</td>
-      <td>${esc(r.title)}${r.screening?.outcome === "flagged" ? ` <span class="chip" style="background:#ffe6d9">flagged</span>` : ""}${r.clarification && !r.clarification.responded_at ? ` <span class="chip">clarification</span>` : ""}</td>
+      <td>${esc(r.title)}${r.clarification && !r.clarification.responded_at ? ` <span class="chip">clarification</span>` : ""}${r.status === "withdrawn" ? ` <span class="chip">withdrawn</span>` : ""}</td>
       <td><span class="chip ${trackClass(r.track_id)}"><span class="dot"></span>T${r.track_id}</span></td>
-      <td>${r.status === "withdrawn" ? `<span class="muted">Withdrawn</span>` : esc(r.reviewer || "—")}</td>
-      <td><span class="state-pill" data-s="${r.review_state}">${STATE[r.review_state]}</span></td>
-      <td>${r.decision?.outcome ? esc(OUTCOME[r.decision.outcome]) + (r.decision.state === "sent" ? "" : ` <small class="muted">(${STATE[r.decision.state] || r.decision.state})</small>`) : "—"}</td>
-      <td>${r.decision?.response ? `<span class="${r.decision.response === "confirmed" ? "badge-yes" : "badge-no"}">${r.decision.response}</span>` : r.decision?.state === "sent" && /accepted/.test(r.decision.outcome) ? "Awaiting" : "—"}</td></tr>`).join("")
+      <td>${esc(r.owner_email || "—")}</td>
+      <td>${r.submitted_at ? esc(fmtET(r.submitted_at)) : "—"}</td>
+      <td>${r.version ? `v${r.version}` : "—"}</td>
+      <td>${r.screening?.outcome === "flagged" ? `<span class="badge-no">Flagged</span>` : r.screening?.outcome === "clear" ? `<span class="badge-yes">Clear</span>` : `<span class="muted">Not screened</span>`}</td></tr>`).join("")
       || `<tr><td colspan="7" class="empty">No submissions match.</td></tr>`;
     $("#n").textContent = `${list.length} of ${rows.length} shown`;
   };
