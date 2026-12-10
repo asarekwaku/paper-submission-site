@@ -19,9 +19,14 @@ const autoMessage = (o, ref, title) => isAcc(o)
 const emailTemplate = (o, a, d) => {
   const st = PUB.settings, staged = st.staged_notices !== false, t = a.packet?.title || "", fb = (d.author_message || "").trim();
   const fmt = o === "accepted_oral" ? "Oral Presentation" : o === "accepted_poster" ? "Poster Presentation" : "presentation";
+  const day1 = st.day1 ? new Date(st.day1 + "T00:00:00Z") : null;
+  const pptDue = day1 ? (() => { const x = new Date(day1); x.setUTCMonth(x.getUTCMonth() - 1); return fmtDay(x.toISOString().slice(0, 10)); })() : "one month before the conference";
+  const pptTo = st.mailbox ? ` to ${st.mailbox}` : "";
+  const oralReq = `You are required to submit your presentation in PowerPoint format${pptTo} not later than ${pptDue}.`;
+  const posterReq = `You are required to bring your printed poster along for display and presentation on the day of the conference${day1 ? ` (${fmtDay(st.day1)})` : ""}.`;
   const sign = `\n\nBest regards,\n${ME.name || ""}${ME.name ? "\n" : ""}${st.short_name} Review Committee`;
   return isAcc(o)
-    ? `Dear Author,\n\nCongratulations! Your abstract ${a.ref}, "${t}", has been accepted for ${staged ? "presentation" : fmt} at the ${st.name} (${st.short_name}).${fb ? `\n\nReviewer feedback:\n${fb}` : ""}\n\nWe look forward to seeing you at the conference.${sign}`
+    ? `Dear Author,\n\nCongratulations! We are pleased to inform you that your abstract ${a.ref}, "${t}", has been accepted for ${staged ? "presentation" : fmt} at the ${st.name} (${st.short_name}).${fb ? `\n\nReviewer feedback:\n${fb}` : ""}\n\n${staged ? `Further details on the decision for poster presentation or oral presentation will be communicated to you shortly.\n\nPlease note the following requirements:\n\n• Oral presentation: ${oralReq}\n\n• Poster presentation: ${posterReq}` : o === "accepted_oral" ? `Next steps: ${oralReq}` : o === "accepted_poster" ? `Next steps: ${posterReq}` : ""}\n\nOnce again, congratulations. We look forward to welcoming you to the conference.${sign}`
     : `Dear Author,\n\nThank you for submitting your abstract ${a.ref}, "${t}", to the ${st.name} (${st.short_name}). After careful review, we regret that it has not been accepted for presentation.${fb ? `\n\nReviewer feedback:\n${fb}` : ""}\n\nWe appreciate your interest and encourage you to submit again in the future.${sign}`;
 };
 const emailBox = (o, a, d) => `<p style="margin:.8em 0 .3em"><strong>Email to the author</strong> (edit it as you like):</p>
