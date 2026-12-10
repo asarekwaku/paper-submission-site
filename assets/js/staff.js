@@ -10,7 +10,17 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const AUTHOR_OUTCOME = { accepted: "Accepted", accepted_oral: "Accepted — Oral presentation", accepted_poster: "Accepted — Poster presentation", waitlisted: "Waitlisted", declined: "Not accepted" };
 const OUTCOME = { accepted: "Accept", accepted_oral: "Accept — Oral presentation", accepted_poster: "Accept — Poster", waitlisted: "Waitlist", declined: "Reject" };
 const isAcc = (o) => /^accepted/.test(o || "");
-const STATE = { queue: "Track queue", assigned: "Assigned", awaiting_ce: "Awaiting Chief Editor", changes_requested: "Changes requested", approved: "Decided (not yet released)", sent: "Sent", none: "—" };
+const CE_DECISION = { accepted_poster: "Accept for Poster Presentation", accepted_oral: "Accept for Oral Presentation", declined: "Reject" };
+// Same wording as the database's make_decision_message, for previews.
+const autoMessage = (o, ref, title) => isAcc(o)
+  ? `Congratulations! Your abstract ${ref}, "${title}", has been accepted for ${o === "accepted_oral" ? "Oral Presentation" : o === "accepted_poster" ? "Poster Presentation" : "presentation"} at the ${PUB.settings.name} (${PUB.settings.short_name}).`
+  : `Thank you for submitting your abstract ${ref}, "${title}", to the ${PUB.settings.name} (${PUB.settings.short_name}). After careful review, we regret that it has not been accepted for presentation.`;
+const historyHtml = (h, { forCe = false } = {}) => (h || []).length ? `<div class="panel" style="margin-top:12px"><h3>${forCe ? "Your earlier feedback to the reviewer" : "Chief Editor feedback history"}</h3>
+  ${h.map((f, i) => `<div style="border-left:3px solid var(--line, #ddd);padding:4px 0 4px 12px;margin:0 0 10px">
+    <p class="muted" style="font-size:.85rem;margin:0">Round ${i + 1} · ${esc(fmtET(f.created_at))}${f.by ? ` · ${esc(f.by)}` : ""}${f.proposed_outcome ? ` · decision: <strong>${esc(CE_DECISION[f.proposed_outcome] || f.proposed_outcome)}</strong>` : ""}
+      · ${f.resolution === "accepted" ? "reviewer accepted" : f.resolution === "revised" ? "reviewer revised the review" : "waiting for the reviewer"}</p>
+    ${paras(f.note)}</div>`).join("")}</div>` : "";
+const STATE = { queue: "Track queue", assigned: "Assigned", awaiting_ce: "Awaiting Chief Editor", changes_requested: "Feedback sent to reviewer", approved: "Decided (not yet released)", sent: "Sent", none: "—" };
 const CRIT = [["relevance", "Relevance"], ["objective", "Problem & objective"], ["method", "Method"], ["findings", "Findings & readiness"], ["clarity", "Clarity"]];
 const STATUS = { undergraduate: "Undergraduate", masters: "Master's", doctoral: "Doctoral" };
 
@@ -83,7 +93,7 @@ function mfa(main, s) {
 // ── Shell ──
 const TABS = [
   ["reviews", "Reviews", () => roles.has("reviewer")],
-  ["status", "Status board", () => ["reviewer", "chief_editor"].some((r) => roles.has(r)) || (roles.has("admin") && ME.admin_ok)],
+  ["status", "Paper status", () => ["reviewer", "chief_editor"].some((r) => roles.has(r)) || (roles.has("admin") && ME.admin_ok)],
   ["submissions", "Submissions", () => roles.has("admin") && ME.admin_ok],
   ["approvals", "Chief Editor decisions", () => roles.has("chief_editor")],
   ["content", "Website content", () => roles.has("admin") && ME.admin_ok],
@@ -348,27 +358,41 @@ function paperStatus(r) {
   if (r.status === "withdrawn") return ["Withdrawn", ""];
   if (r.final) {
     const label = isAcc(r.final) ? "Accepted" : r.final === "waitlisted" ? "Waitlisted" : "Rejected";
-    return [label, isAcc(r.final) ? "badge-yes" : "badge-no", r.sent_at ? `released ${fmtET(r.sent_at)}` : "not yet released to the author"];
+    const stage = !r.sent_at ? "not yet released to the author" : !isAcc(r.final) ? `released ${fmtET(r.sent_at)}`
+      : r.schedule_sent_at ? "decision, format and time sent" : r.format_sent_at ? "decision and format sent" : `decision released ${fmtET(r.sent_at)}`;
+    return [label, isAcc(r.final) ? "badge-yes" : "badge-no", stage];
   }
   if (r.review_done) return ["With Chief Editor", ""];
+  if (r.ce_feedback) return ["Chief Editor feedback with reviewer", ""];
+  if (r.with_reviewer) return ["Back with reviewer", ""];
   if (r.reviewer) return ["Under review", ""];
   return ["Awaiting a reviewer", ""];
 }
 
+let statusView = null;
 async function status(pane) {
-  const rows = await rpc("status_board");
+  const all = await rpc("status_board");
+  const isMine = (r) => r.mine || r.mine_ce || (roles.has("chief_editor") && r.review_done && !r.ce_done && !r.mine);
+  const mineRows = all.filter(isMine);
+  if (!statusView) statusView = mineRows.length ? "mine" : "all";
+  const rows = statusView === "mine" ? mineRows : all;
   const live = rows.filter((r) => r.status !== "withdrawn");
+  const isReviewer = roles.has("reviewer");
   const k = {
     total: live.length,
-    reviewing: live.filter((r) => r.reviewer && !r.review_done).length,
+    reviewing: live.filter((r) => r.reviewer && !r.review_done && !r.ce_done).length,
     ce: live.filter((r) => r.review_done && !r.ce_done).length,
     acc: live.filter((r) => r.ce_done && isAcc(r.final)).length,
     rej: live.filter((r) => r.ce_done && !isAcc(r.final)).length,
     none: live.filter((r) => !r.reviewer && !r.ce_done).length,
   };
-  const isReviewer = roles.has("reviewer");
-  pane.innerHTML = `<h1 style="font-size:1.9rem">Status board</h1>
-    <p class="muted">Where every paper stands: who is reviewing it, whether the review is done, whether the Chief Editor has decided, and the result.</p>
+  pane.innerHTML = `<h1 style="font-size:1.9rem">Paper status</h1>
+    <div class="toolbar" role="tablist" aria-label="Which papers">
+      <button class="btn btn-sm ${statusView === "mine" ? "btn-dark" : "btn-ghost"}" data-view="mine" role="tab" aria-selected="${statusView === "mine"}">My papers (${mineRows.length})</button>
+      <button class="btn btn-sm ${statusView === "all" ? "btn-dark" : "btn-ghost"}" data-view="all" role="tab" aria-selected="${statusView === "all"}">All papers (${all.length})</button></div>
+    <p class="muted">${statusView === "mine"
+      ? `Papers you are working on: ${[isReviewer ? "the ones assigned to you as reviewer" : "", roles.has("chief_editor") ? "the ones waiting for a Chief Editor or that you decided or gave feedback on" : ""].filter(Boolean).join(", and ")}.`
+      : "Where every paper stands: who is reviewing it, whether the review is done, whether the Chief Editor has decided, and the result."}</p>
     <div class="kpis">
       <div class="kpi"><b>${k.total}</b><span>Papers</span></div>
       <div class="kpi"><b>${k.none}</b><span>Awaiting a reviewer</span></div>
@@ -381,33 +405,35 @@ async function status(pane) {
       <input type="search" id="sb-q" placeholder="Search ID, title or reviewer" aria-label="Search">
       <select id="sb-f" aria-label="Filter by status"><option value="">All papers</option><option value="none">Awaiting a reviewer</option><option value="reviewing">Under review</option>
         <option value="ce">With Chief Editor</option><option value="acc">Accepted</option><option value="rej">Rejected</option><option value="withdrawn">Withdrawn</option></select>
-      ${isReviewer ? `<label class="check"><input type="checkbox" id="sb-mine"> Only papers assigned to me</label>` : ""}
+
     </div>
     <div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Reviewer</th><th>Review</th><th>Chief Editor</th><th>Paper status</th></tr></thead><tbody id="sb-tb"></tbody></table></div>
     <p class="muted" id="sb-n" style="font-size:.88rem"></p>`;
   const match = (r, f) => ({
-    none: !r.reviewer && !r.ce_done && r.status !== "withdrawn", reviewing: r.reviewer && !r.review_done && r.status !== "withdrawn",
+    none: !r.reviewer && !r.ce_done && r.status !== "withdrawn", reviewing: r.reviewer && !r.review_done && !r.ce_done && r.status !== "withdrawn",
     ce: r.review_done && !r.ce_done && r.status !== "withdrawn", acc: r.ce_done && isAcc(r.final), rej: r.ce_done && !isAcc(r.final), withdrawn: r.status === "withdrawn",
   })[f];
   const draw = () => {
-    const q = $("#sb-q").value.trim().toLowerCase(), f = $("#sb-f").value, mine = $("#sb-mine")?.checked;
-    const list = rows.filter((r) => (!q || [r.ref, r.title, r.reviewer].some((x) => (x || "").toLowerCase().includes(q))) && (!f || match(r, f)) && (!mine || r.mine));
+    const q = $("#sb-q").value.trim().toLowerCase(), f = $("#sb-f").value;
+    const list = rows.filter((r) => (!q || [r.ref, r.title, r.reviewer].some((x) => (x || "").toLowerCase().includes(q))) && (!f || match(r, f)));
     $("#sb-tb").innerHTML = list.map((r) => {
       const [st, cls, sub] = paperStatus(r);
       return `<tr>
         <td class="mono">${esc(r.ref || "—")}</td>
-        <td>${esc(r.title || "")}${r.mine ? ` <span class="chip">yours</span>` : ""}</td>
+        <td>${esc(r.title || "")}${r.mine ? ` <span class="chip">your review</span>` : ""}${r.mine_ce ? ` <span class="chip">your decision</span>` : ""}</td>
         <td>${r.track_id ? `<span class="chip ${trackClass(r.track_id)}"><span class="dot"></span>T${r.track_id}</span>` : "—"}</td>
         <td>${r.status === "withdrawn" ? `<span class="muted">—</span>` : esc(r.reviewer || "Not assigned")}</td>
         <td>${r.review_done ? `<span class="badge-yes">Done</span><br><small class="muted">Recommended ${esc(OUTCOME[r.recommended] || "—")}</small>`
+          : r.with_reviewer ? `Revising<br><small class="muted">Chief Editor feedback</small>`
           : r.reviewer && r.status !== "withdrawn" ? `Pending${r.due_date ? `<br><small class="muted">due ${esc(r.due_date)}</small>` : ""}` : "—"}</td>
         <td>${r.ce_done ? `<span class="badge-yes">Decided</span><br><small class="muted">${esc(OUTCOME[r.final] || "")}${r.recommended && isAcc(r.recommended) !== isAcc(r.final) ? " (changed)" : ""}</small>`
-          : r.review_done ? "Pending" : "—"}</td>
+          : r.review_done ? "Pending" : r.ce_feedback ? "Feedback sent" : "—"}</td>
         <td><span class="${cls}">${esc(st)}</span>${sub ? `<br><small class="muted">${esc(sub)}</small>` : ""}${r.response ? `<br><small class="muted">presenter ${esc(r.response)}</small>` : ""}</td></tr>`;
     }).join("") || `<tr><td colspan="7" class="empty">No papers match.</td></tr>`;
     $("#sb-n").textContent = `${list.length} of ${rows.length} shown`;
   };
   $$(".toolbar input, .toolbar select", pane).forEach((x) => x.addEventListener("input", draw));
+  $$("[data-view]", pane).forEach((b) => b.addEventListener("click", () => { statusView = b.dataset.view; go("status"); }));
   draw();
 }
 
@@ -426,7 +452,7 @@ function myStatus(a) {
   const d = a.decision || {};
   if (["approved", "sent"].includes(d.state)) return [`Decided: ${OUTCOME[d.outcome] || d.outcome}`, isAcc(d.outcome) ? "badge-yes" : "badge-no"];
   if (d.state === "awaiting_ce") return ["Submitted, with Chief Editor", ""];
-  if (d.state === "changes_requested") return ["Sent back to you", "badge-no"];
+  if (d.state === "changes_requested") return [d.ce_proposed_outcome ? "Chief Editor feedback: accept or revise" : "Sent back to you", "badge-no"];
   if (d.state === "draft") return ["Draft saved", ""];
   return ["Not started", ""];
 }
@@ -443,7 +469,7 @@ async function reviews(pane) {
   const today = new Date().toISOString().slice(0, 10);
   let mode = todo.length ? "todo" : "all";
   pane.innerHTML = `<h1 style="font-size:1.9rem">Reviews</h1>
-    <p class="muted">These are the papers assigned to you. Open one to read the abstract and the author's paper, write your review, and recommend Accept or Reject. Your review goes to the Chief Editor, who makes the final decision.</p>
+    <p class="muted">These are the papers assigned to you. Open one to read the abstract and the author's paper, write your review, and recommend Accept or Reject. Your review goes to the Chief Editor, who either makes the final decision or sends you feedback with a decision. When you accept that decision, it becomes final and the author's decision message is generated automatically. The Paper status tab shows your papers and all papers.</p>
     <div class="kpis"><div class="kpi"><b>${list.length}</b><span>Assigned to you</span></div>
       <div class="kpi"><b>${todo.length}</b><span>To review</span></div>
       <div class="kpi"><b>${list.filter((a) => st(a) === "awaiting_ce").length}</b><span>With Chief Editor</span></div>
@@ -504,7 +530,12 @@ function reviewForm(a, el) {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">${d.kind && d.kind !== "initial" ? (d.kind === "promotion" ? "Waitlist promotion" : "Correction") : "Your review"}</h3>
         <span class="state-pill" data-s="${d.state || ""}">${esc(myStatus(a)[0])}</span></div>
       <p class="muted" style="font-size:.88rem">Due ${esc(a.due_date || "—")}.</p>
-      ${d.state === "changes_requested" ? `<div class="alert alert-warn"><strong>The Chief Editor sent this back to you:</strong>${paras(d.ce_comment)}</div>` : ""}
+      ${d.state === "changes_requested" ? `<div class="alert alert-warn"><strong>Feedback from the Chief Editor on your review</strong>${paras(d.ce_comment)}
+        ${d.ce_proposed_outcome ? `<p style="margin:.6em 0 0">Chief Editor's decision: <strong>${esc(CE_DECISION[d.ce_proposed_outcome] || d.ce_proposed_outcome)}</strong></p>
+          <p style="margin:.6em 0 .3em">If you agree, accept it. This message is then generated for the author:</p>
+          <div class="preview" style="padding:12px;font-size:.92rem">${esc(autoMessage(d.ce_proposed_outcome, a.ref, a.packet.title))}</div>
+          <div class="toolbar" style="margin-top:10px"><button type="button" class="btn btn-primary" id="r-accept-ce">Accept the Chief Editor's decision</button></div>
+          <p class="muted" style="font-size:.85rem;margin:6px 0 0">Or change your review below and submit it again.</p>` : ""}</div>` : ""}
       <fieldset style="border:none;padding:0;margin:0 0 14px" ${locked ? "disabled" : ""}>
         <legend class="sr-only">Review</legend>
         <div class="field"><span class="label" style="font-weight:600">Recommendation <span class="req">*</span></span>
@@ -528,9 +559,11 @@ function reviewForm(a, el) {
       ${["approved", "sent"].includes(d.state) ? `<div class="alert ${isAcc(d.outcome) ? "alert-ok" : "alert-warn"}"><strong>Chief Editor's final decision: ${esc(OUTCOME[d.outcome] || d.outcome)}</strong>
           <p style="margin:.4em 0 0">${changed ? `The Chief Editor changed your recommendation of ${esc(OUTCOME[rec])}.` : "The Chief Editor accepted your recommendation."}
           ${d.state === "sent" ? `Released to the author ${esc(fmtET(d.sent_at))}.` : "It will be released to the author on the decision date."}</p>
+          ${d.decision_message ? `<p style="margin:.6em 0 .3em"><strong>Decision message for the author:</strong></p><div class="preview" style="padding:12px;font-size:.92rem">${esc(d.decision_message)}</div>` : ""}
           ${d.ce_comment ? `<p style="margin:.6em 0 0"><strong>Chief Editor's notes:</strong></p>${paras(d.ce_comment)}` : ""}</div>`
         : d.state === "awaiting_ce" ? `<div class="alert alert-info">Submitted to the Chief Editor. You recommended <strong>${esc(OUTCOME[rec] || "—")}</strong>. You'll get an email when the final decision is made.</div>`
         : `<div class="toolbar"><button type="button" class="btn btn-ghost" id="r-save">Save draft</button><button type="button" class="btn btn-primary" id="r-submit">Submit to Chief Editor</button></div>`}
+      ${historyHtml(d.history)}
     </form></div>`;
   $("#r-pdf").addEventListener("click", () => pdfOf(a.packet));
   $("#r-att")?.addEventListener("click", () => openAttachment(a.packet.attachment_path));
@@ -561,6 +594,12 @@ function reviewForm(a, el) {
     if (!res.ok) { Object.entries(res.errors).forEach(([k, v]) => { const t = $(`#${k}-err`); if (t) t.textContent = v; }); return toast("Complete the highlighted items", true); }
     toast("Submitted to the Chief Editor"); openAssignment = null; reload();
   }));
+  $("#r-accept-ce")?.addEventListener("click", guard(async () => {
+    if (!confirm(`Accept the Chief Editor's decision (${CE_DECISION[d.ce_proposed_outcome]})? It becomes the final decision.`)) return;
+    const res = await rpc("reviewer_accept_feedback", { p_assignment: a.assignment_id });
+    toast(res.released ? "Decision is final and the author has been notified" : "Decision is final. It goes to the author automatically on the decision date.");
+    openAssignment = null; reload();
+  }));
   $("#r-conflict")?.addEventListener("click", guard(async () => {
     const note = prompt("Briefly describe the conflict (for example: my advisee, same lab, coauthor). The abstract will be reassigned.");
     if (note === null) return;
@@ -569,12 +608,34 @@ function reviewForm(a, el) {
 }
 
 // ───────────── Chief Editor ─────────────
+const hhmm = (t) => (t ? String(t).slice(0, 5) : "");
+function noticeSteps(x) {
+  if (!isAcc(x.outcome)) return "";
+  if (x.response === "declined") return `<br><span class="badge-no">Presenter declined</span>`;
+  return `<br><span class="muted">2. Presentation format: ${x.format_sent_at ? `sent ${esc(fmtET(x.format_sent_at))}` : "not sent yet"}.</span>
+    <br><span class="muted">3. Date, time and room: ${x.schedule_sent_at ? `sent ${esc(fmtET(x.schedule_sent_at))}` : x.pres_day ? "set, not sent yet" : "not set yet"}.</span>
+    ${x.response === "confirmed" ? `<br><span class="badge-yes">Presenter confirmed</span>` : ""}`;
+}
+function slotForm(x) {
+  const id = x.decision_id, days = [PUB.settings.day1, PUB.settings.day2];
+  return `<div class="toolbar" style="margin-top:8px;align-items:end">
+    <label>Day <select id="slot-day-${id}"><option value="">Choose…</option>${days.map((d) => `<option value="${d}" ${x.pres_day === d ? "selected" : ""}>${esc(fmtDay(d))}</option>`).join("")}</select></label>
+    <label>Start <input type="time" id="slot-start-${id}" value="${hhmm(x.pres_start)}"></label>
+    <label>End <input type="time" id="slot-end-${id}" value="${hhmm(x.pres_end)}"></label>
+    <label>Room <input type="text" id="slot-room-${id}" value="${esc(x.pres_room || "")}" placeholder="e.g. Zupnik Hall 1202" style="max-width:200px"></label>
+    <button class="btn btn-ghost btn-sm" data-slot="${id}">Save slot</button></div>`;
+}
+
 async function approvals(pane) {
   const list = await rpc("ce_queue");
   const waiting = list.filter((x) => x.state === "awaiting_ce");
   const decided = list.filter((x) => ["approved", "sent"].includes(x.state));
   const back = list.filter((x) => x.state === "changes_requested");
   const unreleased = decided.filter((x) => x.state === "approved");
+  const staged = PUB.settings.staged_notices !== false;
+  const fmtPending = decided.filter((x) => x.state === "sent" && /^accepted_/.test(x.outcome) && !x.format_sent_at && x.response !== "declined");
+  const schedPending = decided.filter((x) => x.state === "sent" && x.format_sent_at && x.pres_day && !x.schedule_sent_at && x.response !== "declined");
+  const fmtRel = PUB.settings.formats_release_at;
   const rel = PUB.settings.decisions_release_at;
   const releaseOpen = !rel || Date.now() >= new Date(rel).getTime();
   count("approvals", waiting.length);
@@ -586,7 +647,8 @@ async function approvals(pane) {
       ${x.review?.confidential_notes ? `<p style="margin-top:12px"><strong>Confidential comments to you:</strong></p>${paras(x.review.confidential_notes)}` : ""}
       ${x.decline_rationale ? `<p style="margin-top:12px"><strong>Decline rationale:</strong></p>${paras(x.decline_rationale)}` : ""}
       ${CRIT.some(([k]) => x.review?.[k]) ? `<p class="muted" style="font-size:.85rem;margin-top:12px">Scores: ${CRIT.map(([k, l]) => `${l} ${x.review?.[k] ?? "—"}`).join(" · ")}</p>` : ""}
-      ${x.screening?.outcome === "flagged" ? `<div class="alert alert-warn" style="margin-top:10px">Screening flag: ${esc(x.screening.reason || "")}</div>` : ""}</div></div>`;
+      ${x.screening?.outcome === "flagged" ? `<div class="alert alert-warn" style="margin-top:10px">Screening flag: ${esc(x.screening.reason || "")}</div>` : ""}</div>
+    ${historyHtml(x.history, { forCe: true })}</div>`;
   const paper = (x) => `<div>${packetHtml(x.packet)}
     <div class="toolbar" style="margin-top:12px"><button type="button" class="btn btn-ghost btn-sm" data-pdf="${x.decision_id}">Download abstract PDF</button>
       ${x.packet.attachment_path ? `<button type="button" class="btn btn-ghost btn-sm" data-att="${x.decision_id}">Open the author's paper (PDF)</button>` : ""}</div></div>`;
@@ -595,20 +657,24 @@ async function approvals(pane) {
   const opposite = (o) => (isAcc(o) ? "declined" : "accepted");
 
   pane.innerHTML = `<h1 style="font-size:1.9rem">Chief Editor decisions</h1>
-    <p class="muted">Read the paper and the reviewer's review. Add your notes, then accept the reviewer's recommendation as the final decision or change it.
-      ${rel ? `Decisions are released to authors from ${esc(fmtET(rel))}${releaseOpen ? " (now open)" : ""}.` : ""}</p>
+    <p class="muted">Read the paper and the reviewer's review. Either make the final decision yourself, or send feedback with your decision to the reviewer, who accepts it (making it final) or revises the review.
+      ${rel ? `Final decisions are released to authors automatically on ${esc(fmtET(rel))}${releaseOpen ? " (now open)" : ""}.` : ""}
+      ${staged ? `Authors get three notices: the decision, then the presentation format (poster or oral)${fmtRel ? `, sent automatically on ${esc(fmtET(fmtRel))}` : ""}, then the date, time and room.` : "Authors get the decision and presentation format in one notice, then the date, time and room."}</p>
     <div class="kpis"><div class="kpi"><b>${waiting.length}</b><span>Waiting for your decision</span></div>
-      <div class="kpi"><b>${back.length}</b><span>Sent back to reviewer</span></div>
+      <div class="kpi"><b>${back.length}</b><span>Feedback with reviewer</span></div>
       <div class="kpi"><b>${unreleased.length}</b><span>Decided, not yet released</span></div>
       <div class="kpi"><b>${decided.filter((x) => x.state === "sent").length}</b><span>Released to authors</span></div></div>
-    ${unreleased.length && releaseOpen ? `<p><button class="btn btn-dark btn-sm" id="ce-all">Release all ${unreleased.length} decided to authors</button></p>` : ""}
+    <div class="toolbar">
+      ${unreleased.length && releaseOpen ? `<button class="btn btn-dark btn-sm" id="ce-all">Release all ${unreleased.length} decided to authors</button>` : ""}
+      ${fmtPending.length ? `<button class="btn btn-dark btn-sm" id="ce-formats">Send presentation formats (${fmtPending.length})</button>` : ""}
+      ${schedPending.length ? `<button class="btn btn-dark btn-sm" id="ce-scheds">Send date, time and room (${schedPending.length})</button>` : ""}</div>
     <h2 style="font-size:1.3rem;margin-top:24px">Waiting for your decision</h2>
     ${waiting.length ? waiting.map((x) => `<div class="panel">${head(x)}
       <div class="split" style="margin-top:12px">${paper(x)}${reviewBlock(x)}</div>
       ${x.own_assignment ? `<div class="alert alert-warn">You are the assigned reviewer on this abstract, so another Chief Editor must decide it.</div>` : `
       <form class="ce-form" data-id="${x.decision_id}">
-        <div class="field"><label for="ce-${x.decision_id}">Your notes</label>
-          <span class="hint">Seen by the reviewer and the committee. Required if you change the recommendation.</span>
+        <div class="field"><label for="ce-${x.decision_id}">Your feedback / notes</label>
+          <span class="hint">Seen by the reviewer and the committee. Required if you send feedback or change the recommendation.</span>
           <textarea id="ce-${x.decision_id}" style="min-height:90px"></textarea></div>
         <label class="check"><input type="checkbox" id="ce-share-${x.decision_id}"> Also show my notes to the author with the decision</label>
         <div class="field" style="margin-top:12px"><label for="ce-fmt-${x.decision_id}">Presentation format (if accepted)</label>
@@ -619,22 +685,32 @@ async function approvals(pane) {
         <div class="toolbar" style="margin-top:12px">
           <button class="btn btn-primary" data-act="accept">Accept the reviewer's recommendation (${isAcc(x.recommended_outcome) ? "Accept" : "Reject"})</button>
           <button class="btn btn-ghost" data-act="override" data-to="${opposite(x.recommended_outcome)}">Change to ${esc(OUTCOME[opposite(x.recommended_outcome)])}</button>
-          <button class="btn-link" data-act="return">Send back to the reviewer</button></div></form>`}</div>`).join("")
+        </div>
+        <div class="panel" style="margin-top:14px;background:transparent"><h3 style="margin-top:0">Or send feedback to the reviewer</h3>
+          <p class="muted" style="font-size:.88rem;margin:0 0 8px">The reviewer sees your feedback and your decision. When they click Accept, the decision becomes final and the author's decision message is generated automatically. They can also revise the review and resubmit it.</p>
+          <div class="toolbar"><select id="ce-prop-${x.decision_id}" aria-label="Your decision" style="max-width:300px">
+            ${Object.entries(CE_DECISION).map(([k, l]) => `<option value="${k}" ${k === x.recommended_outcome ? "selected" : ""}>${l}</option>`).join("")}</select>
+          <button class="btn btn-ghost" data-act="feedback">Send feedback to the reviewer</button></div></div></form>`}</div>`).join("")
       : `<div class="card empty">Nothing is waiting for your decision.</div>`}
-    ${back.length ? `<h2 style="font-size:1.3rem;margin-top:24px">Sent back to the reviewer</h2>${back.map((x) => `<div class="panel">${head(x)}<p class="muted" style="margin:8px 0 0">Your note: ${esc(x.ce_comment || "")}</p></div>`).join("")}` : ""}
+    ${back.length ? `<h2 style="font-size:1.3rem;margin-top:24px">Feedback with the reviewer</h2>${back.map((x) => `<div class="panel">${head(x)}
+      <p style="margin:8px 0 0">${x.ce_proposed_outcome ? `Your decision: <strong>${esc(CE_DECISION[x.ce_proposed_outcome] || x.ce_proposed_outcome)}</strong>. Waiting for the reviewer to accept it or revise the review.` : "Waiting for the reviewer to revise the review."}</p>
+      <p class="muted" style="margin:6px 0 0">Your feedback: ${esc(x.ce_comment || "")}</p>
+      <details style="margin-top:10px"><summary>Paper, review and earlier feedback</summary><div class="split" style="margin-top:12px">${paper(x)}${reviewBlock(x)}</div></details></div>`).join("")}` : ""}
     <h2 style="font-size:1.3rem;margin-top:24px">Decided</h2>
     ${decided.length ? decided.map((x) => { const changed = isAcc(x.recommended_outcome) !== isAcc(x.outcome); return `<div class="panel">${head(x)}
       <p style="margin:10px 0 0"><strong>Final: <span class="${isAcc(x.outcome) ? "badge-yes" : "badge-no"}">${esc(OUTCOME[x.outcome] || x.outcome)}</span></strong>
         <span class="muted"> · reviewer recommended ${esc(OUTCOME[x.recommended_outcome] || "—")}${changed ? " (changed)" : " (accepted)"}${x.ce_at ? ` · decided ${esc(fmtET(x.ce_at))}` : ""}</span></p>
-      ${x.ce_comment ? `<p class="muted" style="margin:6px 0 0">Your notes${x.ce_author_note ? " (shared with the author)" : ""}: ${esc(x.ce_comment)}</p>` : ""}
-      <p style="margin:8px 0 0">${x.state === "sent" ? `<span class="muted">Released to the author ${esc(fmtET(x.sent_at))}.</span>`
-        : releaseOpen || x.kind !== "initial" ? `<button class="btn btn-ghost btn-sm" data-send="${x.decision_id}">Release to the author now</button>` : `<span class="muted">Will be released from ${esc(fmtET(rel))}.</span>`}</p>
+      ${x.ce_comment ? `<p class="muted" style="margin:6px 0 0">Notes${x.ce_author_note ? " (shared with the author)" : ""}: ${esc(x.ce_comment)}</p>` : ""}
+      ${x.decision_message ? `<div class="preview" style="padding:12px;font-size:.92rem;margin-top:8px">${esc(x.decision_message)}</div>` : ""}
+      <p style="margin:8px 0 0">${x.state === "sent" ? `<span class="muted">1. Decision released ${esc(fmtET(x.sent_at))}.</span>${noticeSteps(x)}`
+        : releaseOpen || x.kind !== "initial" ? `<button class="btn btn-ghost btn-sm" data-send="${x.decision_id}">Release to the author now</button>` : `<span class="muted">Released automatically on ${esc(fmtET(rel))}.</span>`}</p>
+      ${x.state === "sent" && isAcc(x.outcome) && x.format_sent_at && x.response !== "declined" ? slotForm(x) : ""}
       <details style="margin-top:10px"><summary>Paper and review</summary><div class="split" style="margin-top:12px">${paper(x)}${reviewBlock(x)}</div></details></div>`; }).join("")
       : `<div class="card empty">No decisions yet.</div>`}`;
 
   const byId = Object.fromEntries(list.map((x) => [x.decision_id, x]));
   pane.onclick = guard(async (e) => {
-    const t = e.target.closest("[data-pdf],[data-att],[data-send],#ce-all,[data-act]"); if (!t) return;
+    const t = e.target.closest("[data-pdf],[data-att],[data-send],#ce-all,#ce-formats,#ce-scheds,[data-slot],[data-act]"); if (!t) return;
     if (t.dataset.pdf) return pdfOf(byId[t.dataset.pdf].packet);
     if (t.dataset.att) return openAttachment(byId[t.dataset.att].packet.attachment_path);
     if (t.dataset.send) {
@@ -645,12 +721,29 @@ async function approvals(pane) {
       if (!confirm(`Release ${unreleased.length} decision(s) to the authors now? Each author gets one email.`)) return;
       const r = await rpc("ce_send_all"); toast(`${r.sent} decision(s) released`); return go("approvals");
     }
+    if (t.id === "ce-formats") {
+      if (!confirm(`Send the presentation format (poster or oral) to ${fmtPending.length} accepted author(s)?`)) return;
+      const r = await rpc("ce_send_formats"); toast(`${r.sent} format notice(s) sent`); return go("approvals");
+    }
+    if (t.id === "ce-scheds") {
+      if (!confirm(`Send the date, time and room to ${schedPending.length} presenter(s)?`)) return;
+      const r = await rpc("ce_send_schedules"); toast(`${r.sent} schedule notice(s) sent`); return go("approvals");
+    }
+    if (t.dataset.slot) {
+      e.preventDefault();
+      const id = t.dataset.slot, v = (k) => $(`#slot-${k}-${id}`).value || null;
+      if (!v("day")) return toast("Choose the presentation day", true);
+      await rpc("set_presentation_slot", { p_decision: id, p_day: v("day"), p_start: v("start"), p_end: v("end"), p_room: v("room") });
+      toast("Presentation slot saved. Use \"Send date, time and room\" to notify the presenter."); return go("approvals");
+    }
     e.preventDefault();
     const f = t.closest(".ce-form"), id = f.dataset.id, x = byId[id];
     const note = $(`#ce-${id}`).value, share = $(`#ce-share-${id}`).checked;
-    if (t.dataset.act === "return") {
-      if (!note.trim()) return toast("Write a note telling the reviewer what to change", true);
-      await rpc("ce_decide", { p_decision: id, p_approve: false, p_comment: note }); toast("Sent back to the reviewer"); return go("approvals");
+    if (t.dataset.act === "feedback") {
+      if (!note.trim()) return toast("Write your feedback for the reviewer", true);
+      const prop = $(`#ce-prop-${id}`).value;
+      if (!confirm(`Send your feedback and decision (${CE_DECISION[prop]}) to the reviewer?`)) return;
+      await rpc("ce_send_feedback", { p_decision: id, p_outcome: prop, p_note: note }); toast("Feedback sent to the reviewer"); return go("approvals");
     }
     const override = t.dataset.act === "override";
     if (override && !note.trim()) return toast("Add a note explaining why you are changing the recommendation", true);
@@ -667,7 +760,7 @@ async function approvals(pane) {
 
 // ───────────── Content (communications editor) ─────────────
 const ET_FIELDS = [["call_opens", "Call opens"], ["deadline", "Submissions close (exclusive: use 12:00 a.m. the day after the published deadline)"],
-  ["late_opens", "Late window opens"], ["late_closes", "Late window closes (exclusive)"], ["decisions_release_at", "Decisions can be sent from"], ["confirm_deadline", "Presenter confirmation closes (exclusive)"]];
+  ["late_opens", "Late window opens"], ["late_closes", "Late window closes (exclusive)"], ["decisions_release_at", "Decisions released automatically on"], ["formats_release_at", "Presentation formats (poster/oral) sent automatically on (blank = Chief Editor sends them)"], ["confirm_deadline", "Presenter confirmation closes (exclusive)"]];
 
 async function content(pane) {
   const [{ data: st }, { data: blocks }, { data: spk }, { data: ses }, { data: ms }, { data: tr }] = await Promise.all([
@@ -721,6 +814,7 @@ function settingsForm(st) {
       <div class="field"><label for="st-max">Max submissions per author (blank = no limit)</label><input id="st-max" type="number" min="1" value="${st.max_submissions_per_author ?? ""}"></div></div>
     <div class="field"><label for="st-dom">Eligible email domains (comma-separated, blank = any verified address)</label><input id="st-dom" type="text" value="${esc((st.eligible_email_domains || []).join(", "))}" placeholder="umd.edu, udel.edu, .edu"></div>
     <label class="check"><input type="checkbox" id="st-blind" ${st.blind_review ? "checked" : ""}> Blind review (hide author names, affiliations and attachments from reviewers)</label>
+    <label class="check"><input type="checkbox" id="st-staged" ${st.staged_notices !== false ? "checked" : ""}> Staged author notices: decision first, then poster/oral, then date, time and room (off = decision and format in one email)</label>
     <label class="check"><input type="checkbox" id="st-mfa" ${st.require_admin_mfa ? "checked" : ""}> Require two-step verification for administrators</label>
     <p style="margin-top:20px"><button class="btn btn-primary">Save settings</button></p></form>`;
   $("#sf").addEventListener("submit", guard(async (e) => {
@@ -729,7 +823,7 @@ function settingsForm(st) {
     ET_FIELDS.forEach(([k]) => (v[k] = etToISO($("#st-" + k).value)));
     Object.assign(v, { day1: $("#st-day1").value, day2: $("#st-day2").value, review_due: $("#st-review_due").value || null, late_review_due: $("#st-late_review_due").value || null,
       late_enabled: $("#st-late_enabled").checked, word_limit: +$("#st-word_limit").value, max_submissions_per_author: $("#st-max").value ? +$("#st-max").value : null,
-      eligible_email_domains: $("#st-dom").value.split(",").map((x) => x.trim()).filter(Boolean), blind_review: $("#st-blind").checked, require_admin_mfa: $("#st-mfa").checked,
+      eligible_email_domains: $("#st-dom").value.split(",").map((x) => x.trim()).filter(Boolean), blind_review: $("#st-blind").checked, staged_notices: $("#st-staged").checked, require_admin_mfa: $("#st-mfa").checked,
       updated_at: new Date().toISOString() });
     if (!v.eligible_email_domains.length) v.eligible_email_domains = null;
     const { error } = await C.from("event_settings").update(v).eq("id", 1);

@@ -330,6 +330,8 @@ async function edit({ settings, tracks }, s) {
 }
 
 // ───────────────────── Detail / receipt ─────────────────────
+const fmtDayLong = (d) => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+const hm = (t) => { const [h, m] = String(t).split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
 async function detail({ settings, tracks }, s) {
   const id = qs.get("id");
   const r = await rpc("my_submission", { p_id: id });
@@ -350,10 +352,14 @@ async function detail({ settings, tracks }, s) {
         ${dec ? `<div class="panel" style="border:2px solid var(--ink)">
           <p class="eyebrow">Decision sent ${esc(fmtET(dec.sent_at))}</p>
           <h2 style="font-size:1.6rem">${esc(OUTCOME[dec.outcome] || dec.outcome)}</h2>
-          ${paras(dec.message)}
+          ${dec.headline ? `<p><strong>${esc(dec.headline)}</strong></p>` : ""}
+          ${dec.message ? `<p style="margin-bottom:.3em"><strong>Reviewer feedback</strong></p>${paras(dec.message)}` : ""}
+          ${dec.schedule ? `<div class="callout"><strong>Your presentation.</strong><br>${esc(fmtDayLong(dec.schedule.day))}${dec.schedule.start ? `, ${esc(hm(dec.schedule.start))}${dec.schedule.end ? `–${esc(hm(dec.schedule.end))}` : ""} ET` : ""}
+            <br>Room: ${esc(dec.schedule.room || "to be announced")} · ${esc(settings.venue)}, ${esc(settings.venue_detail)}</div>` : ""}
           ${accepted ? `<div class="callout"><strong>Next steps.</strong> ${dec.response ? `You ${dec.response === "confirmed" ? "confirmed" : "declined"} this presentation on ${esc(fmtET(dec.responded_at))}.`
               : `Please confirm or decline by <strong>${esc(fmtCutoff(dec.confirm_deadline))}</strong>.`}
-            <br>The time and ${dec.outcome === "accepted_oral" ? "presentation" : dec.outcome === "accepted_poster" ? "poster" : "poster/presentation"} location will be communicated to you shortly after you confirm your acceptance to present.
+            ${dec.schedule ? "" : dec.format_sent_at ? `<br>The date, time and room of your ${dec.outcome === "accepted_oral" ? "oral presentation" : "poster"} will be sent to you in a separate notice.`
+              : `<br>We will tell you separately whether you will present a poster or give an oral presentation, followed by the date, time and room.`}
             ${settings.registration_url ? `<br>Register for the conference: <a href="${esc(settings.registration_url)}" target="_blank" rel="noopener">registration page</a>.` : "<br>The registration link will be shared when registration opens."}
             <br>Presenter materials: see <a href="${url("presenters.html")}">Presenter Information</a>.</div>` : ""}
           ${canRespond ? `<div class="toolbar"><button class="btn btn-primary" id="confirm">Confirm I will present</button><button class="btn btn-ghost" id="decline">Decline</button></div>` : ""}
