@@ -119,17 +119,9 @@ async function edit({ settings, tracks }, s) {
     </section>
 
     <section class="form-section"><h2><span class="step">2</span>Authors and presenters</h2>
-      <div class="field"><span class="hint" id="authors-hint">Up to three authors, in publication order. Up to two people can present. Choose one corresponding author: every notification about this abstract goes to that email.</span>
-        <div id="authors" aria-describedby="authors-hint authors-err"></div>
+      <div class="field"><div id="authors" aria-describedby="authors-err"></div>
         <button type="button" class="btn btn-ghost btn-sm" id="add-author">+ Add author</button>
         <span class="error-text" id="authors-err"></span><span class="error-text" id="corresponding-err"></span><span class="error-text" id="presenters-err"></span></div>
-      <div class="field"><label class="check"><input type="checkbox" id="has-cop"> Add a co-presenter who is not an author</label></div>
-      <div class="author-row" id="cop" hidden>
-        <div class="row-3">
-          <div class="field" style="margin:0"><label for="cop-first">Co-presenter first name <span class="req">*</span></label><input id="cop-first" type="text" data-c="first_name"></div>
-          <div class="field" style="margin:0"><label for="cop-surname">Surname <span class="req">*</span></label><input id="cop-surname" type="text" data-c="surname"></div>
-          <div class="field" style="margin:0"><label for="cop-email">Email <span class="req">*</span></label><input id="cop-email" type="email" data-c="email"></div>
-        </div><span class="error-text" id="copresenter-err"></span></div>
       <div class="field"><label for="student_status">Presenter student status <span class="req">*</span></label>
         <select id="student_status" required aria-describedby="student_status-err" style="max-width:320px"><option value="">Select…</option>
           ${Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
@@ -152,7 +144,6 @@ async function edit({ settings, tracks }, s) {
         <textarea id="abstract" class="abstract" required aria-describedby="abs-hint wc abstract-err"></textarea>
         <div class="wordcount" id="wc" aria-live="polite"><span></span><span></span></div><div class="wordbar"><span></span></div>
         <span class="error-text" id="abstract-err"></span></div>
-      <div class="field"><label class="check"><input type="checkbox" id="ongoing"> This research is ongoing; results are preliminary.</label></div>
       <div class="field"><label for="attachment">Supporting PDF <span class="muted" style="font-weight:400">(optional, max 10 MB)</span></label>
         <span class="hint">You may attach a PDF copy, for example with a figure. The text entered above is the official version that reviewers score.</span>
         <input id="attachment" type="file" accept="application/pdf">
@@ -181,7 +172,6 @@ async function edit({ settings, tracks }, s) {
   const form = $("#form");
   // Populate
   FIELDS.forEach((f) => { const el = $("#" + f); if (el && d[f] != null) el.value = d[f]; });
-  $("#ongoing").checked = !!d.ongoing;
   $("#confirm_student").checked = !!d.confirm_student;
   $("#confirm_coauthors").checked = !!d.confirm_coauthors;
   let attachment = d.attachment_path ? { path: d.attachment_path, name: d.attachment_name } : null;
@@ -203,7 +193,7 @@ async function edit({ settings, tracks }, s) {
     </div>
     <div class="toolbar" style="margin:10px 0 0;gap:18px">
       <label>Role <select data-k="role" aria-label="Author ${i + 1} role">
-        <option value="author" ${a.presenter ? "" : "selected"}>Author</option>
+        <option value="author" ${a.presenter ? "" : "selected"}>Co-author</option>
         <option value="presenter" ${a.presenter ? "selected" : ""}>Author &amp; presenter</option></select></label>
       <label class="check"><input type="radio" name="corresponding" value="${i}" ${i === corresponding ? "checked" : ""}> Corresponding author</label></div></div>`;
   let authors = (d.authors?.length ? d.authors : [{}]).slice(0, MAX_AUTHORS);
@@ -232,13 +222,6 @@ async function edit({ settings, tracks }, s) {
   authorsEl.addEventListener("change", (e) => {
     if (e.target.name === "corresponding") { authors = readAuthors(); corresponding = +e.target.value; drawAuthors(); dirty(); }
   });
-  // Optional co-presenter who is not an author.
-  const cop = d.copresenter || null;
-  $("#has-cop").checked = !!cop; $("#cop").hidden = !cop;
-  if (cop) { $("#cop-first").value = cop.first_name || ""; $("#cop-surname").value = cop.surname || ""; $("#cop-email").value = cop.email || ""; }
-  $("#has-cop").addEventListener("change", (e) => { $("#cop").hidden = !e.target.checked; if (e.target.checked) $("#cop-first").focus(); });
-  const readCop = () => $("#has-cop").checked ? Object.fromEntries([...$$("#cop [data-c]")].map((x) => [x.dataset.c, x.value.trim()])) : null;
-
   // Word count
   const abs = $("#abstract");
   const updateWc = () => {
@@ -254,8 +237,8 @@ async function edit({ settings, tracks }, s) {
   const collect = () => ({
     ...Object.fromEntries(FIELDS.map((f) => [f, f === "abstract" ? normalizeSpaces($("#" + f).value) : $("#" + f).value.trim()])),
     authors: readAuthors().filter((a) => a.first_name || a.surname || a.email),
-    corresponding, copresenter: readCop(),
-    ongoing: $("#ongoing").checked, confirm_student: $("#confirm_student").checked, confirm_coauthors: $("#confirm_coauthors").checked,
+    corresponding, copresenter: null,
+    ongoing: false, confirm_student: $("#confirm_student").checked, confirm_coauthors: $("#confirm_coauthors").checked,
     attachment_path: attachment?.path || null, attachment_name: attachment?.name || null,
   });
 
@@ -302,8 +285,7 @@ async function edit({ settings, tracks }, s) {
       if (!a.first_name || !a.surname) e.authors = `Author ${i + 1} needs a first name and a surname.`;
       else if (a.email && !okEmail(a.email)) e.authors = `Author ${i + 1} has an invalid email.`;
     });
-    if (v.copresenter && (!v.copresenter.first_name || !v.copresenter.surname || !okEmail(v.copresenter.email))) e.copresenter = "The co-presenter needs a first name, a surname and a valid email.";
-    const nPres = v.authors.filter((a) => a.presenter).length + (v.copresenter ? 1 : 0);
+    const nPres = v.authors.filter((a) => a.presenter).length;
     if (!nPres) e.presenters = "Set at least one author's role to Author & presenter.";
     else if (nPres > 2) e.presenters = "There can be at most two presenters.";
     if (!(v.corresponding < v.authors.length)) e.corresponding = "Choose the corresponding author.";
