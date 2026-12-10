@@ -155,7 +155,7 @@ function home({ settings: s, tracks, milestones, content, sessions }) {
   <section class="cta-band">
     <div class="wrap">
       <div><h2>${w.open ? "Ready to submit?" : "Follow your submission"}</h2>
-        <p>${w.open ? `Abstracts are due ${esc(fmtCutoff(w.closes))}.` : "Sign in to the student portal to follow your abstract through to a decision."}</p></div>
+        <p>${w.open ? `Abstracts are due ${esc(fmtCutoff(w.closes))}.` : "Log in as an author to follow your abstract through to a decision."}</p></div>
       <div class="hero-actions" style="margin:0">${primaryCta(s)}<a class="btn btn-outline-light" href="${url("portal/index.html")}">My submissions</a></div>
     </div>
   </section>`;
@@ -184,7 +184,7 @@ function call({ settings: s, tracks, milestones, content }) {
 
       <h2 id="how">How to submit</h2>
       <ol>
-        <li><strong>Sign in</strong> to the student portal with your email address. We email you a one-time code; no password is needed.</li>
+        <li><strong>Log in</strong> as an author with your email address. We email you a one-time code; no password is needed.</li>
         <li><strong>Create one entry per abstract.</strong> Enter the title, authors and affiliations in order, the presenting student, the faculty advisor, student status, primary track, optional secondary topic and the abstract text.</li>
         <li><strong>Save a draft</strong> at any time and return to it before the deadline.</li>
         <li><strong>Preview and submit.</strong> You will receive a reference number, a receipt and a confirmation email.</li>
@@ -270,7 +270,7 @@ function presenters({ settings: s, content }) {
   <section class="block alt"><div class="wrap narrow prose">
     <h2>After acceptance</h2>
     <ol>
-      <li><strong>Confirm or decline</strong> in the student portal by ${esc(fmtCutoff(s.confirm_deadline))}. Unconfirmed slots may be offered to waitlisted presenters.</li>
+      <li><strong>Confirm or decline</strong> in the author portal by ${esc(fmtCutoff(s.confirm_deadline))}. Unconfirmed slots may be offered to waitlisted presenters.</li>
       <li><strong>Register</strong> for the conference. ${s.registration_url ? `<a href="${esc(s.registration_url)}">Open the registration page</a>.` : "The registration link will be posted here when registration opens."}</li>
       <li><strong>Submit your materials</strong> (slides or poster PDF). ${s.materials_url ? `<a href="${esc(s.materials_url)}">Materials submission instructions</a>.` : "Instructions will be posted here once approved."}</li>
     </ol>

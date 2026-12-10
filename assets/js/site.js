@@ -152,7 +152,7 @@ async function staffLink(h, active) {
     const staff = Boolean(data?.roles?.length);
     sessionStorage.setItem(key, staff ? "1" : "0");
     if (staff) swap();
-  } catch { /* keep the default link */ }
+  } catch { /* keep the default Log in link */ }
 }
 
 export function footer(settings = D.SETTINGS) {

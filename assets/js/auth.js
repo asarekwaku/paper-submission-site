@@ -74,15 +74,26 @@ export function notConfigured(el) {
     <p style="margin:.4em 0 0">Organizers: follow the setup guide in <code>README.md</code> to connect the free Supabase project, then add its URL and anon key to <code>assets/js/config.js</code>.</p></div></div>`;
 }
 
+const ROLES = [["student", "Author"], ["reviewer", "Reviewer"], ["chief_editor", "Chief Editor"], ["organizer", "Organizer"]];
+// Which "Log in as" option starts selected: the last one picked, if it fits this page.
+function loginAs(staff) {
+  const last = sessionStorage.getItem("mastc-as-role");
+  if (last && (last !== "student") === staff) return last;
+  return staff ? "reviewer" : "student";
+}
+
 // Renders the sign-in box into `el`. Resolves when the user is signed in.
 export function signIn(el, { heading = "Log in", intro = "", staff = false } = {}) {
   return new Promise(async (resolve) => {
     const c = await db();
     if (!c) return notConfigured(el);
     el.innerHTML = `<section class="block"><div class="wrap auth-box">
-      <span class="eyebrow">${staff ? "Organizers" : "MASTC 2027"}</span>
+      <span class="eyebrow">MASTC 2027</span>
       <h1 style="font-size:2rem">${esc(heading)}</h1>
-      <p class="muted">${intro || (staff ? "" : "Students, reviewers and organizers all log in here. ") + "Enter your email address. We'll email you a one-time code. No password needed."}</p>
+      <p class="muted">${intro || "Authors, reviewers, Chief Editors and organizers all log in here. " + "Enter your email address. We'll email you a one-time code. No password needed."}</p>
+      <div class="field" style="margin:0 0 14px"><span class="label" style="font-weight:600">Log in as</span>
+        <div class="toolbar" role="radiogroup" aria-label="Log in as" style="margin:6px 0 0">
+          ${ROLES.map(([k, l]) => `<label class="check" style="margin-right:16px"><input type="radio" name="login-as" value="${k}" ${k === loginAs(staff) ? "checked" : ""}> ${l}</label>`).join("")}</div></div>
       <div id="auth-msg" role="alert" aria-live="assertive"></div>
       <div id="oauth" class="oauth" hidden>
         <div class="oauth-buttons"></div>
@@ -100,8 +111,15 @@ export function signIn(el, { heading = "Log in", intro = "", staff = false } = {
         <button class="btn btn-primary" style="width:100%">Verify and continue</button>
         <p style="margin:14px 0 0;text-align:center"><button type="button" class="btn-link" id="restart">Use a different email</button></p>
       </form>
-      ${staff ? "" : `<p class="muted" style="font-size:.88rem;margin-top:16px">Reviewers, Chief Editors and organizers go straight to the staff workspace after logging in.</p>`}
+      <p class="muted" style="font-size:.88rem;margin-top:16px">Reviewers, Chief Editors and organizers open the staff workspace. Staff access only works for email addresses an administrator added to the team.</p>
     </div></section>`;
+    el.querySelectorAll('input[name="login-as"]').forEach((r) => r.addEventListener("change", () => {
+      const isStaff = r.value !== "student";
+      sessionStorage.setItem("mastc-as-role", r.value);
+      sessionStorage.setItem("mastc-as", isStaff ? "staff" : "student");
+      // Switch to the page for that role, unless we're already on it.
+      if (isStaff !== staff) location.href = url(isStaff ? "staff/index.html" : "portal/index.html");
+    }));
     const msg = el.querySelector("#auth-msg");
     const fe = el.querySelector("#f-email"), fc = el.querySelector("#f-code");
     let email = "";

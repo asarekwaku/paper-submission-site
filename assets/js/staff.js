@@ -31,7 +31,7 @@ const guard = (fn) => async (...a) => { try { return await fn(...a); } catch (e)
 export async function staff() {
   header("staff");
   const main = $("#main");
-  const s = await requireSession(main, { staff: true, heading: "Organizer sign-in", intro: "Staff accounts are invite-only. Sign in with the email address an administrator added to the team." });
+  const s = await requireSession(main, { staff: true });
   if (!s) return;
   if (location.hash.includes("access_token")) history.replaceState(null, "", location.pathname);
   C = await db(); PUB = await loadPublic();
@@ -39,7 +39,7 @@ export async function staff() {
   roles = new Set(ME.roles.map((r) => r.role));
   if (!roles.size) {
     main.innerHTML = `<div class="wrap" style="padding:56px 24px"><div class="alert alert-warn"><strong>No staff role on this account.</strong>
-      <p style="margin:.4em 0 0">${esc(s.user.email)} is not on the organizing team. Ask an administrator to add you, then sign in again. Students should use the <a href="${url("portal/index.html")}">student portal</a>.</p></div>
+      <p style="margin:.4em 0 0">${esc(s.user.email)} is not on the organizing team. Ask an administrator to add you, then sign in again. Authors should log in as Author to reach <a href="${url("portal/index.html")}">their submissions</a>.</p></div>
       <button class="btn btn-ghost" id="so">Sign out</button></div>`;
     return $("#so").addEventListener("click", signOut);
   }

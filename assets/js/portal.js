@@ -1,4 +1,4 @@
-// Student portal: dashboard, submission form and submission detail.
+// Author portal: dashboard, submission form and submission detail.
 import { header, footer, db, loadPublic, esc, paras, fmtET, fmtCutoff, wordCount, normalizeSpaces, windowState,
   url, toast, trackName } from "./site.js";
 import { requireSession, signOut } from "./auth.js";
@@ -30,7 +30,7 @@ export async function portal(view) {
   if (!s) return;
   if (location.hash.includes("access_token")) history.replaceState(null, "", location.pathname + location.search);
   // One login for everyone: staff who logged in from the header go to their workspace.
-  if (view === "dashboard" && (qs.get("login") === "1" || sessionStorage.getItem("mastc-login") === "1")) {
+  if (view === "dashboard" && sessionStorage.getItem("mastc-as") !== "student" && (qs.get("login") === "1" || sessionStorage.getItem("mastc-login") === "1")) {
     sessionStorage.removeItem("mastc-login");
     let data = null;
     try { ({ data } = await (await db()).rpc("my_roles")); } catch { /* not staff */ }
@@ -46,7 +46,7 @@ export async function portal(view) {
 
 const bar = (s, title, sub = "") => `
   <div class="page-hero"><div class="wrap" style="display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap">
-    <div><span class="eyebrow">Student Portal</span><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ""}</div>
+    <div><span class="eyebrow">Author Portal</span><h1>${title}</h1>${sub ? `<p>${sub}</p>` : ""}</div>
     <div class="who-box">Signed in as <strong>${esc(s.user.email)}</strong><br>
       <button class="btn-link" id="signout">Sign out</button></div>
   </div></div>`;
