@@ -110,7 +110,7 @@ export function header(active) {
     <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
     <nav class="nav" id="site-nav" aria-label="Main">
       ${NAV.map(([href, label]) => `<a href="${url(href)}" ${active === href ? 'aria-current="page"' : ""}>${label}</a>`).join("")}
-      <a class="btn btn-primary btn-sm" href="${url("portal/index.html")}">Student Portal</a>
+      <a class="btn btn-primary btn-sm" data-portal href="${url("portal/index.html")}">Student Portal</a>
     </nav>
   </div>`;
   document.body.prepend(h);
@@ -122,6 +122,35 @@ export function header(active) {
   }
   const btn = h.querySelector(".nav-toggle"), nav = h.querySelector(".nav");
   btn.addEventListener("click", () => { const o = nav.classList.toggle("open"); btn.setAttribute("aria-expanded", o); });
+  staffLink(h, active);
+}
+
+// Signed-in staff (reviewers, Chief Editors, admins) get a "Staff workspace" button
+// in place of "Student Portal", so Home and the public pages lead back to their work.
+// Supabase is only loaded when a saved sign-in exists, so visitors pay nothing.
+async function staffLink(h, active) {
+  if (!configured || active === "staff") return;
+  const hasSession = Object.keys(localStorage).some((k) => k.startsWith("sb-") && k.endsWith("-auth-token"));
+  if (!hasSession) return;
+  const swap = () => {
+    const a = h.querySelector("[data-portal]");
+    if (!a) return;
+    a.href = url("staff/index.html");
+    a.textContent = "Staff workspace";
+  };
+  try {
+    const c = await db();
+    const { data: { session } } = await c.auth.getSession();
+    if (!session) return;
+    const key = "mastc-staff-" + session.user.id;
+    const cached = sessionStorage.getItem(key);
+    if (cached === "1") return swap();
+    if (cached === "0") return;
+    const { data } = await c.rpc("my_roles");
+    const staff = Boolean(data?.roles?.length);
+    sessionStorage.setItem(key, staff ? "1" : "0");
+    if (staff) swap();
+  } catch { /* keep the default Student Portal link */ }
 }
 
 export function footer(settings = D.SETTINGS) {
