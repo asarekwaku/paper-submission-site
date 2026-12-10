@@ -24,9 +24,7 @@ export async function portal(view) {
   header("portal");
   const pub = await loadPublic();
   footer(pub.settings);
-  const s = await requireSession(main(), {
-    intro: view === "edit" ? "Sign in to start or continue your abstract. We'll bring you straight back to the form." : "",
-  });
+  const s = await requireSession(main(), { submit: view === "edit" && !qs.get("id") });
   if (!s) return;
   if (location.hash.includes("access_token")) history.replaceState(null, "", location.pathname + location.search);
   // One login for everyone: staff who logged in from the header go to their workspace.
