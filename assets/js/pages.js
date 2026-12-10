@@ -185,7 +185,7 @@ function call({ settings: s, tracks, milestones, content }) {
       <h2 id="how">How to submit</h2>
       <ol>
         <li><strong>Log in</strong> as an author with your email address. We email you a one-time code; no password is needed.</li>
-        <li><strong>Create one entry per abstract.</strong> Enter the title, up to three authors (first name and surname) in order, each author's role (Author &amp; presenter or Co-author; up to two presenters), the corresponding author who receives all notifications, student status, primary track, optional secondary topic and the abstract text.</li>
+        <li><strong>Create one entry per abstract.</strong> Enter the title, up to three authors (first name and surname) in order, each author's role (Author &amp; presenter or Co-author; up to two presenters), the corresponding author who receives all notifications, primary track, optional secondary topic and the abstract text.</li>
         <li><strong>Save a draft</strong> at any time and return to it before the deadline.</li>
         <li><strong>Preview and submit.</strong> You will receive a reference number, a receipt and a confirmation email.</li>
         <li><strong>Edit if needed.</strong> You can revise and resubmit until the deadline; each submission is kept as a version.</li>

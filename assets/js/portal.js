@@ -90,7 +90,7 @@ function nextStep(r, settings) {
 }
 
 // ───────────────────── Edit / new ─────────────────────
-const FIELDS = ["title", "student_status", "track_id", "secondary_topic", "abstract"];
+const FIELDS = ["title", "track_id", "secondary_topic", "abstract"];
 // "First Surname" for an author or presenter (older entries only have `name`).
 
 async function edit({ settings, tracks }, s) {
@@ -122,10 +122,6 @@ async function edit({ settings, tracks }, s) {
       <div class="field"><div id="authors" aria-describedby="authors-err"></div>
         <button type="button" class="btn btn-ghost btn-sm" id="add-author">+ Add author</button>
         <span class="error-text" id="authors-err"></span><span class="error-text" id="corresponding-err"></span><span class="error-text" id="presenters-err"></span></div>
-      <div class="field"><label for="student_status">Presenter student status <span class="req">*</span></label>
-        <select id="student_status" required aria-describedby="student_status-err" style="max-width:320px"><option value="">Select…</option>
-          ${Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
-        <span class="error-text" id="student_status-err"></span></div>
     </section>
 
     <section class="form-section"><h2><span class="step">3</span>Track and topic</h2>
@@ -290,7 +286,6 @@ async function edit({ settings, tracks }, s) {
     else if (nPres > 2) e.presenters = "There can be at most two presenters.";
     if (!(v.corresponding < v.authors.length)) e.corresponding = "Choose the corresponding author.";
     else if (!okEmail(v.authors[v.corresponding]?.email)) e.corresponding = "The corresponding author needs a valid email. All notifications go to it.";
-    if (!v.student_status) e.student_status = "Select the presenter's student status.";
     if (!v.track_id) e.track_id = "Choose a primary track.";
     const n = wordCount(v.abstract);
     if (!n) e.abstract = "Enter the abstract text."; else if (n > lim) e.abstract = `The abstract has ${n} words; the limit is ${lim}.`;
@@ -298,7 +293,7 @@ async function edit({ settings, tracks }, s) {
     if (!v.confirm_coauthors) e.confirm_coauthors = "Confirm that all coauthors approved this submission.";
     return e;
   }
-  const LABELS = { title: "Title", authors: "Authors", corresponding: "Corresponding author", presenters: "Presenters", copresenter: "Co-presenter", student_status: "Presenter student status", track_id: "Primary track", abstract: "Abstract", confirm_student: "Presenter confirmation", confirm_coauthors: "Coauthor confirmation", form: "Submission" };
+  const LABELS = { title: "Title", authors: "Authors", corresponding: "Corresponding author", presenters: "Presenters", copresenter: "Co-presenter", track_id: "Primary track", abstract: "Abstract", confirm_student: "Presenter confirmation", confirm_coauthors: "Coauthor confirmation", form: "Submission" };
   function showErrors(errs) {
     document.querySelectorAll("[aria-invalid]").forEach((x) => x.removeAttribute("aria-invalid"));
     document.querySelectorAll(".error-text").forEach((x) => (x.textContent = ""));
@@ -326,7 +321,7 @@ async function edit({ settings, tracks }, s) {
     $("#pv-body").innerHTML = `<p class="eyebrow">Check your abstract before submitting</p>
       <div class="preview"><h2 id="pv-title">${esc(v.title)}</h2>
         <div class="authors">${authorsHtml(v)}</div>
-        <p class="muted" style="margin:8px 0 0;font-size:.92rem">Presenting: <strong>${esc(presentersOf(v))}</strong> (${STATUS[v.student_status]})<br>
+        <p class="muted" style="margin:8px 0 0;font-size:.92rem">Presenting: <strong>${esc(presentersOf(v))}</strong><br>
         Track: <strong>${esc(trackName(tracks, v.track_id))}</strong>${v.secondary_topic ? ` · Secondary topic: ${esc(v.secondary_topic)}` : ""}${v.ongoing ? " · Ongoing research" : ""}</p>
         <div class="abstract-text">${esc(v.abstract)}</div>
         <p class="mono muted" style="margin-top:14px">${wordCount(v.abstract)} words${attachment ? ` · Attachment: ${esc(attachment.name)}` : ""}</p></div>

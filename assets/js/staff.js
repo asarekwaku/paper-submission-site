@@ -132,7 +132,7 @@ function packetHtml(p, { blindNote = false } = {}) {
     <span class="eyebrow">${esc(p.ref)} · version ${p.version} · ${esc(p.track_name || "")}</span>
     <h2>${esc(p.title)}</h2>
     ${p.authors ? `<div class="authors">${authorsHtml(p)}</div>
-      <p class="muted" style="font-size:.9rem;margin:6px 0 0">Presenting: <strong>${esc(presentersOf(p))}</strong> (${STATUS[p.student_status] || "—"})${p.advisor ? ` · Advisor: ${esc(p.advisor)}` : ""}</p>`
+      <p class="muted" style="font-size:.9rem;margin:6px 0 0">Presenting: <strong>${esc(presentersOf(p))}</strong>${p.student_status ? ` (${STATUS[p.student_status]})` : ""}${p.advisor ? ` · Advisor: ${esc(p.advisor)}` : ""}</p>`
       : blindNote ? `<p class="muted">Author details are hidden under blind review.</p>` : ""}
     ${p.secondary_topic ? `<p class="muted" style="font-size:.9rem;margin:4px 0 0">Secondary topic: ${esc(p.secondary_topic)}</p>` : ""}
     ${p.ongoing ? `<p><span class="chip">Ongoing research</span></p>` : ""}
