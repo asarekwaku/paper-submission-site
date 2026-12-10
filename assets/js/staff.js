@@ -415,11 +415,12 @@ async function status(pane) {
     rej: live.filter((r) => r.ce_done && !isAcc(r.final)).length,
     sent: live.filter((r) => r.sent_at).length,
     none: live.filter((r) => !r.reviewer && !r.ce_done).length,
+    pres: live.filter((r) => r.pres).length,
   };
   pane.innerHTML = `<h1 style="font-size:1.9rem">Paper status</h1>
     <div class="toolbar" role="tablist" aria-label="Which papers">
       <button class="btn btn-sm ${statusView === "mine" ? "btn-dark" : "btn-ghost"}" data-view="mine" role="tab" aria-selected="${statusView === "mine"}">My papers (${mineRows.length})</button>
-      <button class="btn btn-sm ${statusView === "all" ? "btn-dark" : "btn-ghost"}" data-view="all" role="tab" aria-selected="${statusView === "all"}">All papers (${all.length})</button></div>
+      <button class="btn btn-sm ${statusView === "all" ? "btn-dark" : "btn-ghost"}" data-view="all" role="tab" aria-selected="${statusView === "all"}">All paper updates (${all.length})</button></div>
     <p class="muted">${statusView === "mine"
       ? `Papers you are working on: ${[isReviewer ? "the ones assigned to you as reviewer" : "", roles.has("chief_editor") ? "the ones waiting for a Chief Editor or that you decided or gave feedback on" : ""].filter(Boolean).join(", and ")}.`
       : "Where every paper stands: who is reviewing it, whether the review is done and forwarded to the Chief Editor, whether the Chief Editor has decided, whether the author has been told, and the presentation details once the organizer has sent them."}</p>
@@ -431,18 +432,19 @@ async function status(pane) {
       <div class="kpi"><b style="color:var(--ok, #1a7f37)">${k.acc}</b><span>Accepted</span></div>
       <div class="kpi"><b style="color:var(--danger)">${k.rej}</b><span>Rejected</span></div>
       <div class="kpi"><b>${k.sent}</b><span>Sent to author</span></div>
+      <div class="kpi"><b>${k.pres}</b><span>Presentation details sent</span></div>
     </div>
     <div class="toolbar">
       <input type="search" id="sb-q" placeholder="Search ID, title or reviewer" aria-label="Search">
       <select id="sb-f" aria-label="Filter by status"><option value="">All papers</option><option value="none">Awaiting a reviewer</option><option value="reviewing">Under review</option>
-        <option value="ce">With Chief Editor</option><option value="acc">Accepted</option><option value="rej">Rejected</option><option value="withdrawn">Withdrawn</option></select>
+        <option value="ce">With Chief Editor</option><option value="acc">Accepted</option><option value="rej">Rejected</option><option value="pres">Presentation details sent</option><option value="withdrawn">Withdrawn</option></select>
 
     </div>
     <div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Reviewer</th><th>Review</th><th>Chief Editor</th><th>Sent to author</th><th>Paper status</th><th>Presentation</th></tr></thead><tbody id="sb-tb"></tbody></table></div>
     <p class="muted" id="sb-n" style="font-size:.88rem"></p>`;
   const match = (r, f) => ({
     none: !r.reviewer && !r.ce_done && r.status !== "withdrawn", reviewing: r.reviewer && !r.review_done && !r.ce_done && r.status !== "withdrawn",
-    ce: r.review_done && !r.ce_done && r.status !== "withdrawn", acc: r.ce_done && isAcc(r.final), rej: r.ce_done && !isAcc(r.final), withdrawn: r.status === "withdrawn",
+    ce: r.review_done && !r.ce_done && r.status !== "withdrawn", acc: r.ce_done && isAcc(r.final), rej: r.ce_done && !isAcc(r.final), pres: !!r.pres, withdrawn: r.status === "withdrawn",
   })[f];
   const draw = () => {
     const q = $("#sb-q").value.trim().toLowerCase(), f = $("#sb-f").value;
@@ -461,7 +463,7 @@ async function status(pane) {
           : r.review_done ? "Pending" : r.ce_feedback ? "Feedback sent" : "—"}</td>
         <td>${r.sent_at ? `<span class="badge-yes">Yes</span><br><small class="muted">${esc(fmtET(r.sent_at))}</small>` : r.status === "withdrawn" ? "—" : "Not yet"}</td>
         <td><span class="${cls}">${esc(st)}</span>${sub ? `<br><small class="muted">${esc(sub)}</small>` : ""}${r.response ? `<br><small class="muted">presenter ${esc(r.response)}</small>` : ""}</td>
-        <td>${r.pres ? `<strong>${r.final === "accepted_oral" ? "Oral" : "Poster"}</strong><br><small>${esc(fmtDay(r.pres.day))}${r.pres.start ? `, ${esc(hhmm(r.pres.start))}${r.pres.end ? `–${esc(hhmm(r.pres.end))}` : ""}` : ""}${r.pres.room ? `<br>${esc(r.pres.room)}` : ""}${r.pres.session ? `<br>${esc(r.pres.session)}` : ""}${r.pres.pres_zone ? `<br>Zone ${esc(r.pres.pres_zone)}` : ""}${r.pres.poster_number ? `, poster ${esc(r.pres.poster_number)}` : ""}</small>`
+        <td>${r.pres ? `<strong>${r.final === "accepted_oral" ? "Oral" : "Poster"}</strong><br><small>${esc(fmtDay(r.pres.day))}${r.pres.start ? `, ${esc(hhmm(r.pres.start))}${r.pres.end ? `–${esc(hhmm(r.pres.end))}` : ""}` : ""}${r.pres.room ? `<br>${esc(r.pres.room)}` : ""}${r.pres.session ? `<br>${esc(r.pres.session)}` : ""}${r.pres.pres_zone ? `<br>Zone ${esc(r.pres.pres_zone)}` : ""}${r.pres.poster_number ? `, poster ${esc(r.pres.poster_number)}` : ""}${r.schedule_sent_at ? `<br><span class="muted">sent to author ${esc(fmtET(r.schedule_sent_at))}</span>` : ""}</small>`
           : r.ce_done && isAcc(r.final) && r.sent_at ? `<small class="muted">Details not sent yet</small>` : "—"}</td></tr>`;
     }).join("") || `<tr><td colspan="9" class="empty">No papers match.</td></tr>`;
     $("#sb-n").textContent = `${list.length} of ${rows.length} shown`;
