@@ -1,7 +1,7 @@
 // Staff workspace: submissions, reviews, Chief Editor approvals, content and team.
 // Navigation is derived from the signed-in user's roles; the server checks every
 // call again, so hiding a tab is a convenience, not the security boundary.
-import { header, db, loadPublic, esc, paras, fmtET, fmtCutoff, fmtDay, url, toast, trackName, trackClass, wordCount } from "./site.js";
+import { header, db, loadPublic, esc, paras, fmtET, fmtCutoff, fmtDay, url, toast, trackName, trackClass, wordCount, authorsHtml, presentersOf, personName } from "./site.js";
 import { requireSession, signOut } from "./auth.js";
 import { abstractPdf, pdfName, downloadAbstract } from "./pdf.js";
 
@@ -131,8 +131,8 @@ function packetHtml(p, { blindNote = false } = {}) {
   return `<div class="preview">
     <span class="eyebrow">${esc(p.ref)} · version ${p.version} · ${esc(p.track_name || "")}</span>
     <h2>${esc(p.title)}</h2>
-    ${p.authors ? `<div class="authors">${p.authors.map((a) => `${esc(a.name)} <span class="muted">(${esc(a.affiliation)})</span>`).join(", ")}</div>
-      <p class="muted" style="font-size:.9rem;margin:6px 0 0">Presenting: <strong>${esc(p.presenter_name)}</strong> (${STATUS[p.student_status] || "—"}) · Advisor: ${esc(p.advisor)}</p>`
+    ${p.authors ? `<div class="authors">${authorsHtml(p)}</div>
+      <p class="muted" style="font-size:.9rem;margin:6px 0 0">Presenting: <strong>${esc(presentersOf(p))}</strong> (${STATUS[p.student_status] || "—"})${p.advisor ? ` · Advisor: ${esc(p.advisor)}` : ""}</p>`
       : blindNote ? `<p class="muted">Author details are hidden under blind review.</p>` : ""}
     ${p.secondary_topic ? `<p class="muted" style="font-size:.9rem;margin:4px 0 0">Secondary topic: ${esc(p.secondary_topic)}</p>` : ""}
     ${p.ongoing ? `<p><span class="chip">Ongoing research</span></p>` : ""}
@@ -256,9 +256,9 @@ async function submissions(pane) {
     const list = filtered();
     const packets = await rpc("staff_packets", { p_ids: list.map((r) => r.id), p_purpose: "csv" });
     const byId = Object.fromEntries(packets.map((p) => [p.id, p]));
-    const head = ["submission_id", "version", "title", "track", "secondary_topic", "authors", "presenting_student", "student_status", "advisor", "status", "review_state", "reviewer", "decision", "confirmation", "submitted_at"];
-    const csv = [head, ...list.map((r) => { const p = byId[r.id] || {}; return [r.ref, r.version, r.title, trackName(PUB.tracks, r.track_id), p.secondary_topic, (p.authors || []).map((a) => `${a.name} (${a.affiliation})`).join("; "),
-      p.presenter_name, STATUS[p.student_status] || "", p.advisor, r.status, STATE[r.review_state], r.reviewer, r.decision?.outcome ? OUTCOME[r.decision.outcome] : "", r.decision?.response || "", r.submitted_at]; })]
+    const head = ["submission_id", "version", "title", "track", "secondary_topic", "authors", "corresponding_email", "presenters", "student_status", "status", "review_state", "reviewer", "decision", "confirmation", "submitted_at"];
+    const csv = [head, ...list.map((r) => { const p = byId[r.id] || {}; return [r.ref, r.version, r.title, trackName(PUB.tracks, r.track_id), p.secondary_topic, (p.authors || []).map((a) => personName(a) + (a.affiliation ? ` (${a.affiliation})` : "")).join("; "),
+      p.authors?.[p.corresponding]?.email || "", presentersOf(p), STATUS[p.student_status] || "", r.status, STATE[r.review_state], r.reviewer, r.decision?.outcome ? OUTCOME[r.decision.outcome] : "", r.decision?.response || "", r.submitted_at]; })]
       .map((row) => row.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
     save(new Blob(["﻿" + csv], { type: "text/csv" }), `mastc2027_submissions_${new Date().toISOString().slice(0, 10)}.csv`);
   }));

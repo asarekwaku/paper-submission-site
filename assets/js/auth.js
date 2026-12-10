@@ -75,7 +75,7 @@ export function notConfigured(el) {
 }
 
 const WHO = {
-  new: "No account needed. Enter your email and we'll send a one-time code to verify it. Then you'll fill in your details (name, affiliation, advisor) and your abstract. No password.",
+  new: "No account needed. Enter your email and we'll send a one-time code to verify it. Then you'll fill in the authors, presenters and your abstract. No password.",
   back: "Enter the email you used before. We'll send a one-time code, then you can start a new abstract or check your earlier ones under My submissions.",
 };
 const ROLES = [["student", "Author"], ["reviewer", "Reviewer"], ["chief_editor", "Chief Editor"], ["organizer", "Organizer"]];

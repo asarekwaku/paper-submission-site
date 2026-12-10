@@ -1,10 +1,11 @@
 // Author portal: dashboard, submission form and submission detail.
 import { header, footer, db, loadPublic, esc, paras, fmtET, fmtCutoff, wordCount, normalizeSpaces, windowState,
-  url, toast, trackName } from "./site.js";
+  url, toast, trackName, authorsHtml, presentersOf } from "./site.js";
 import { requireSession, signOut } from "./auth.js";
 import { downloadAbstract } from "./pdf.js";
 
 const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const main = () => $("#main");
 const qs = new URLSearchParams(location.search);
 const STATUS = { undergraduate: "Undergraduate", masters: "Master's", doctoral: "Doctoral" };
@@ -89,7 +90,8 @@ function nextStep(r, settings) {
 }
 
 // ───────────────────── Edit / new ─────────────────────
-const FIELDS = ["title", "presenter_name", "presenter_email", "presenter_affiliation", "student_status", "advisor", "advisor_email", "track_id", "secondary_topic", "abstract"];
+const FIELDS = ["title", "student_status", "track_id", "secondary_topic", "abstract"];
+// "First Surname" for an author or presenter (older entries only have `name`).
 
 async function edit({ settings, tracks }, s) {
   let id = qs.get("id");
@@ -100,7 +102,7 @@ async function edit({ settings, tracks }, s) {
     main().innerHTML = bar(s, "New submission") + `<div class="wrap" style="padding:40px 24px"><div class="alert alert-info">The submission window is not open. ${w.kind === "before" ? `It opens ${esc(fmtET(settings.call_opens))}.` : ""}</div><a class="btn btn-ghost" href="${url("portal/index.html")}">My submissions</a></div>`;
     return wireSignout();
   }
-  const d = rec?.draft || { authors: [{ name: "", affiliation: "", email: s.user.email }], presenter_email: s.user.email };
+  const d = rec?.draft || { authors: [{ email: s.user.email, presenter: true }], corresponding: 0 };
   const lim = settings.word_limit || 300;
   const clientToken = sessionStorage.getItem("matc-token") || crypto.randomUUID();
   sessionStorage.setItem("matc-token", clientToken);
@@ -116,30 +118,22 @@ async function edit({ settings, tracks }, s) {
         <input id="title" name="title" type="text" maxlength="400" required aria-describedby="title-err"><span class="error-text" id="title-err"></span></div>
     </section>
 
-    <section class="form-section"><h2><span class="step">2</span>Authors and student presenter</h2>
-      <div class="field"><span class="hint" id="authors-hint">List authors in publication order with their affiliations. You (the submitter) are the corresponding author.</span>
+    <section class="form-section"><h2><span class="step">2</span>Authors and presenters</h2>
+      <div class="field"><span class="hint" id="authors-hint">Up to three authors, in publication order. Up to two people can present. Choose one corresponding author: every notification about this abstract goes to that email.</span>
         <div id="authors" aria-describedby="authors-hint authors-err"></div>
         <button type="button" class="btn btn-ghost btn-sm" id="add-author">+ Add author</button>
-        <span class="error-text" id="authors-err"></span></div>
-      <div class="row">
-        <div class="field"><label for="presenter_name">Presenting student <span class="req">*</span></label>
-          <input id="presenter_name" type="text" required aria-describedby="presenter_name-err"><span class="error-text" id="presenter_name-err"></span></div>
-        <div class="field"><label for="presenter_email">Presenter email <span class="req">*</span></label>
-          <input id="presenter_email" type="email" required aria-describedby="presenter_email-err"><span class="error-text" id="presenter_email-err"></span></div>
-      </div>
-      <div class="row">
-        <div class="field"><label for="presenter_affiliation">Presenter's university</label>
-          <input id="presenter_affiliation" type="text"></div>
-        <div class="field"><label for="student_status">Student status <span class="req">*</span></label>
-          <select id="student_status" required aria-describedby="student_status-err"><option value="">Select…</option>
-            ${Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
-          <span class="error-text" id="student_status-err"></span></div>
-      </div>
-      <div class="row">
-        <div class="field"><label for="advisor">Faculty advisor <span class="req">*</span></label>
-          <input id="advisor" type="text" required aria-describedby="advisor-err"><span class="error-text" id="advisor-err"></span></div>
-        <div class="field"><label for="advisor_email">Advisor email</label><input id="advisor_email" type="email"></div>
-      </div>
+        <span class="error-text" id="authors-err"></span><span class="error-text" id="corresponding-err"></span><span class="error-text" id="presenters-err"></span></div>
+      <div class="field"><label class="check"><input type="checkbox" id="has-cop"> Add a co-presenter who is not an author</label></div>
+      <div class="author-row" id="cop" hidden>
+        <div class="row-3">
+          <div class="field" style="margin:0"><label for="cop-first">Co-presenter first name <span class="req">*</span></label><input id="cop-first" type="text" data-c="first_name"></div>
+          <div class="field" style="margin:0"><label for="cop-surname">Surname <span class="req">*</span></label><input id="cop-surname" type="text" data-c="surname"></div>
+          <div class="field" style="margin:0"><label for="cop-email">Email <span class="req">*</span></label><input id="cop-email" type="email" data-c="email"></div>
+        </div><span class="error-text" id="copresenter-err"></span></div>
+      <div class="field"><label for="student_status">Presenter student status <span class="req">*</span></label>
+        <select id="student_status" required aria-describedby="student_status-err" style="max-width:320px"><option value="">Select…</option>
+          ${Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
+        <span class="error-text" id="student_status-err"></span></div>
     </section>
 
     <section class="form-section"><h2><span class="step">3</span>Track and topic</h2>
@@ -166,7 +160,7 @@ async function edit({ settings, tracks }, s) {
     </section>
 
     <section class="form-section"><h2><span class="step">5</span>Confirm</h2>
-      <div class="field"><label class="check"><input type="checkbox" id="confirm_student" aria-describedby="confirm_student-err"> I confirm that the named presenter is a student and will deliver the presentation.</label>
+      <div class="field"><label class="check"><input type="checkbox" id="confirm_student" aria-describedby="confirm_student-err"> I confirm that the presenters are students and will deliver the presentation.</label>
         <span class="error-text" id="confirm_student-err"></span></div>
       <div class="field"><label class="check"><input type="checkbox" id="confirm_coauthors" aria-describedby="confirm_coauthors-err"> I confirm that all coauthors have approved this submission.</label>
         <span class="error-text" id="confirm_coauthors-err"></span></div>
@@ -196,28 +190,54 @@ async function edit({ settings, tracks }, s) {
   $("#attachment-info").addEventListener("click", (e) => { if (e.target.id === "rm-att") { attachment = null; showAttachment(); dirty(); } });
 
   const authorsEl = $("#authors");
+  const MAX_AUTHORS = 3, MAX_PRESENTERS = 2;
+  let corresponding = Number.isInteger(d.corresponding) ? d.corresponding : 0;
   const authorRow = (a = {}, i) => `<div class="author-row" data-i="${i}">
     <div class="row-3">
-      <div class="field" style="margin:0"><label>Author ${i + 1} name <span class="req">*</span></label><input type="text" data-k="name" value="${esc(a.name)}"></div>
-      <div class="field" style="margin:0"><label>Affiliation <span class="req">*</span></label><input type="text" data-k="affiliation" value="${esc(a.affiliation)}"></div>
-      <div class="field" style="margin:0"><label>Email</label><input type="email" data-k="email" value="${esc(a.email)}"></div>
+      <div class="field" style="margin:0"><label>Author ${i + 1} first name <span class="req">*</span></label><input type="text" data-k="first_name" value="${esc(a.first_name || (!a.surname && a.name) || "")}"></div>
+      <div class="field" style="margin:0"><label>Surname <span class="req">*</span></label><input type="text" data-k="surname" value="${esc(a.surname || "")}"></div>
+      <div class="field" style="margin:0"><label>Email${i === corresponding ? ` <span class="req">*</span>` : ""}</label><input type="email" data-k="email" value="${esc(a.email || "")}"></div>
       <div class="row-actions">
         <button type="button" class="btn btn-ghost btn-icon" data-act="up" aria-label="Move author ${i + 1} up" ${i === 0 ? "disabled" : ""}>↑</button>
         <button type="button" class="btn btn-ghost btn-icon" data-act="rm" aria-label="Remove author ${i + 1}">✕</button></div>
-    </div></div>`;
-  let authors = d.authors?.length ? d.authors : [{}];
-  const readAuthors = () => [...authorsEl.querySelectorAll(".author-row")].map((r) =>
-    Object.fromEntries([...r.querySelectorAll("input")].map((i) => [i.dataset.k, i.value.trim()])));
-  const drawAuthors = () => (authorsEl.innerHTML = authors.map(authorRow).join(""));
+    </div>
+    <div class="toolbar" style="margin:10px 0 0;gap:18px">
+      <label>Role <select data-k="role" aria-label="Author ${i + 1} role">
+        <option value="author" ${a.presenter ? "" : "selected"}>Author</option>
+        <option value="presenter" ${a.presenter ? "selected" : ""}>Author &amp; presenter</option></select></label>
+      <label class="check"><input type="radio" name="corresponding" value="${i}" ${i === corresponding ? "checked" : ""}> Corresponding author</label></div></div>`;
+  let authors = (d.authors?.length ? d.authors : [{}]).slice(0, MAX_AUTHORS);
+  const readAuthors = () => [...authorsEl.querySelectorAll(".author-row")].map((r) => ({
+    first_name: r.querySelector('[data-k="first_name"]').value.trim(), surname: r.querySelector('[data-k="surname"]').value.trim(),
+    email: r.querySelector('[data-k="email"]').value.trim(), presenter: r.querySelector('[data-k="role"]').value === "presenter" }));
+  const drawAuthors = () => {
+    authorsEl.innerHTML = authors.map(authorRow).join("");
+    $("#add-author").style.display = authors.length >= MAX_AUTHORS ? "none" : "";
+  };
   drawAuthors();
-  $("#add-author").addEventListener("click", () => { authors = readAuthors(); authors.push({}); drawAuthors(); authorsEl.lastElementChild.querySelector("input").focus(); dirty(); });
+  $("#add-author").addEventListener("click", () => { authors = readAuthors(); if (authors.length >= MAX_AUTHORS) return; authors.push({}); drawAuthors(); authorsEl.lastElementChild.querySelector("input").focus(); dirty(); });
   authorsEl.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-act]"); if (!b) return;
     authors = readAuthors(); const i = +b.closest(".author-row").dataset.i;
-    if (b.dataset.act === "rm") { authors.splice(i, 1); if (!authors.length) authors = [{}]; }
-    if (b.dataset.act === "up" && i > 0) [authors[i - 1], authors[i]] = [authors[i], authors[i - 1]];
+    if (b.dataset.act === "rm") {
+      authors.splice(i, 1); if (!authors.length) authors = [{}];
+      if (corresponding === i) corresponding = 0; else if (corresponding > i) corresponding--;
+    }
+    if (b.dataset.act === "up" && i > 0) {
+      [authors[i - 1], authors[i]] = [authors[i], authors[i - 1]];
+      if (corresponding === i) corresponding = i - 1; else if (corresponding === i - 1) corresponding = i;
+    }
     drawAuthors(); dirty();
   });
+  authorsEl.addEventListener("change", (e) => {
+    if (e.target.name === "corresponding") { authors = readAuthors(); corresponding = +e.target.value; drawAuthors(); dirty(); }
+  });
+  // Optional co-presenter who is not an author.
+  const cop = d.copresenter || null;
+  $("#has-cop").checked = !!cop; $("#cop").hidden = !cop;
+  if (cop) { $("#cop-first").value = cop.first_name || ""; $("#cop-surname").value = cop.surname || ""; $("#cop-email").value = cop.email || ""; }
+  $("#has-cop").addEventListener("change", (e) => { $("#cop").hidden = !e.target.checked; if (e.target.checked) $("#cop-first").focus(); });
+  const readCop = () => $("#has-cop").checked ? Object.fromEntries([...$$("#cop [data-c]")].map((x) => [x.dataset.c, x.value.trim()])) : null;
 
   // Word count
   const abs = $("#abstract");
@@ -233,7 +253,8 @@ async function edit({ settings, tracks }, s) {
 
   const collect = () => ({
     ...Object.fromEntries(FIELDS.map((f) => [f, f === "abstract" ? normalizeSpaces($("#" + f).value) : $("#" + f).value.trim()])),
-    authors: readAuthors().filter((a) => a.name || a.affiliation || a.email),
+    authors: readAuthors().filter((a) => a.first_name || a.surname || a.email),
+    corresponding, copresenter: readCop(),
     ongoing: $("#ongoing").checked, confirm_student: $("#confirm_student").checked, confirm_coauthors: $("#confirm_coauthors").checked,
     attachment_path: attachment?.path || null, attachment_name: attachment?.name || null,
   });
@@ -275,20 +296,27 @@ async function edit({ settings, tracks }, s) {
   function clientErrors(v) {
     const e = {};
     if (!v.title) e.title = "Enter a title.";
+    const okEmail = (x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x || "");
     if (!v.authors.length) e.authors = "Add at least one author.";
-    v.authors.forEach((a, i) => { if (!a.name || !a.affiliation) e.authors = `Author ${i + 1} needs a name and affiliation.`; });
-    if (!v.presenter_name) e.presenter_name = "Name the student who will present.";
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.presenter_email)) e.presenter_email = "Enter a valid email for the presenting student.";
+    v.authors.forEach((a, i) => {
+      if (!a.first_name || !a.surname) e.authors = `Author ${i + 1} needs a first name and a surname.`;
+      else if (a.email && !okEmail(a.email)) e.authors = `Author ${i + 1} has an invalid email.`;
+    });
+    if (v.copresenter && (!v.copresenter.first_name || !v.copresenter.surname || !okEmail(v.copresenter.email))) e.copresenter = "The co-presenter needs a first name, a surname and a valid email.";
+    const nPres = v.authors.filter((a) => a.presenter).length + (v.copresenter ? 1 : 0);
+    if (!nPres) e.presenters = "Set at least one author's role to Author & presenter.";
+    else if (nPres > 2) e.presenters = "There can be at most two presenters.";
+    if (!(v.corresponding < v.authors.length)) e.corresponding = "Choose the corresponding author.";
+    else if (!okEmail(v.authors[v.corresponding]?.email)) e.corresponding = "The corresponding author needs a valid email. All notifications go to it.";
     if (!v.student_status) e.student_status = "Select the presenter's student status.";
-    if (!v.advisor) e.advisor = "Enter the faculty advisor.";
     if (!v.track_id) e.track_id = "Choose a primary track.";
     const n = wordCount(v.abstract);
     if (!n) e.abstract = "Enter the abstract text."; else if (n > lim) e.abstract = `The abstract has ${n} words; the limit is ${lim}.`;
-    if (!v.confirm_student) e.confirm_student = "Confirm that the presenter is a student.";
+    if (!v.confirm_student) e.confirm_student = "Confirm that the presenters are students.";
     if (!v.confirm_coauthors) e.confirm_coauthors = "Confirm that all coauthors approved this submission.";
     return e;
   }
-  const LABELS = { title: "Title", authors: "Authors", presenter_name: "Presenting student", presenter_email: "Presenter email", student_status: "Student status", advisor: "Faculty advisor", track_id: "Primary track", abstract: "Abstract", confirm_student: "Presenter confirmation", confirm_coauthors: "Coauthor confirmation", form: "Submission" };
+  const LABELS = { title: "Title", authors: "Authors", corresponding: "Corresponding author", presenters: "Presenters", copresenter: "Co-presenter", student_status: "Presenter student status", track_id: "Primary track", abstract: "Abstract", confirm_student: "Presenter confirmation", confirm_coauthors: "Coauthor confirmation", form: "Submission" };
   function showErrors(errs) {
     document.querySelectorAll("[aria-invalid]").forEach((x) => x.removeAttribute("aria-invalid"));
     document.querySelectorAll(".error-text").forEach((x) => (x.textContent = ""));
@@ -315,8 +343,8 @@ async function edit({ settings, tracks }, s) {
     try { await save(); } catch { return; }
     $("#pv-body").innerHTML = `<p class="eyebrow">Check your abstract before submitting</p>
       <div class="preview"><h2 id="pv-title">${esc(v.title)}</h2>
-        <div class="authors">${v.authors.map((a) => `${esc(a.name)} <span class="muted">(${esc(a.affiliation)})</span>`).join(", ")}</div>
-        <p class="muted" style="margin:8px 0 0;font-size:.92rem">Presenting student: <strong>${esc(v.presenter_name)}</strong> (${STATUS[v.student_status]}) · Advisor: ${esc(v.advisor)}<br>
+        <div class="authors">${authorsHtml(v)}</div>
+        <p class="muted" style="margin:8px 0 0;font-size:.92rem">Presenting: <strong>${esc(presentersOf(v))}</strong> (${STATUS[v.student_status]})<br>
         Track: <strong>${esc(trackName(tracks, v.track_id))}</strong>${v.secondary_topic ? ` · Secondary topic: ${esc(v.secondary_topic)}` : ""}${v.ongoing ? " · Ongoing research" : ""}</p>
         <div class="abstract-text">${esc(v.abstract)}</div>
         <p class="mono muted" style="margin-top:14px">${wordCount(v.abstract)} words${attachment ? ` · Attachment: ${esc(attachment.name)}` : ""}</p></div>
@@ -381,8 +409,8 @@ async function detail({ settings, tracks }, s) {
 
         <div class="preview">
           <h2>${esc(content.title || "Untitled")}</h2>
-          <div class="authors">${(content.authors || []).map((a) => `${esc(a.name)} <span class="muted">(${esc(a.affiliation)})</span>`).join(", ")}</div>
-          <p class="muted" style="margin:8px 0 0;font-size:.92rem">Presenting student: <strong>${esc(content.presenter_name || "—")}</strong>${content.student_status ? ` (${STATUS[content.student_status]})` : ""} · Advisor: ${esc(content.advisor || "—")}<br>
+          <div class="authors">${authorsHtml(content)}</div>
+          <p class="muted" style="margin:8px 0 0;font-size:.92rem">Presenting: <strong>${esc(presentersOf(content) || "—")}</strong>${content.student_status ? ` (${STATUS[content.student_status]})` : ""}<br>
           Track: <strong>${esc(trackName(tracks, content.track_id))}</strong>${content.secondary_topic ? ` · ${esc(content.secondary_topic)}` : ""}${content.ongoing ? " · Ongoing research" : ""}</p>
           <div class="abstract-text">${esc(content.abstract || "")}</div>
           <p class="mono muted" style="margin-top:14px">${wordCount(content.abstract)} words${v ? ` · version ${v.version}` : " · draft"}</p>

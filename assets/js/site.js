@@ -182,3 +182,10 @@ export function footer(settings = D.SETTINGS) {
 export function trackClass(id) { return `t${((Number(id) - 1) % 4) + 1}`; }
 export const trackName = (tracks, id) => tracks.find((t) => String(t.id) === String(id))?.name || "—";
 export const splitTopics = (s) => (s || "").split(/\.\s+/).map((x) => x.replace(/\.$/, "").trim()).filter(Boolean);
+
+// Authors line: "Ada Lovelace* (presenter), Alan Turing"; * marks the corresponding author.
+export const authorsHtml = (c) => (c.authors || []).map((a, i) => `${esc(personName(a))}${i === c.corresponding ? "*" : ""}${a.presenter ? ` <span class="muted">(presenter)</span>` : a.affiliation ? ` <span class="muted">(${esc(a.affiliation)})</span>` : ""}`).join(", ")
+  + (c.copresenter ? `; co-presenter ${esc(personName(c.copresenter))}` : "")
+  + (Number.isInteger(c.corresponding) ? ` <span class="muted" style="font-size:.85rem">· * corresponding author</span>` : "");
+export const presentersOf = (c) => [...(c.authors || []).filter((a) => a.presenter), ...(c.copresenter ? [c.copresenter] : [])].map(personName).join(" and ") || c.presenter_name || "";
+export const personName = (a = {}) => [a.first_name, a.surname].filter(Boolean).join(" ") || a.name || "";
