@@ -106,7 +106,7 @@ export function header(active) {
   h.className = "site-header";
   h.innerHTML = `<a class="skip" href="#main">Skip to content</a>
   <div class="wrap">
-    <a class="brand" href="${url("index.html")}">${MARK}<span class="brand-text"><strong>Mid-Atlantic Student Transportation Conference</strong><span>University of Maryland · April 2–3, 2027, College Park</span></span></a>
+    <a class="brand" href="${url("index.html")}">${MARK}<span class="brand-text"><strong>Mid-Atlantic Student Transportation Conference</strong><span>University of Maryland · April 16–17, 2027, College Park</span></span></a>
     <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
     <nav class="nav" id="site-nav" aria-label="Main">
       ${NAV.map(([href, label]) => `<a href="${url(href)}" ${active === href ? 'aria-current="page"' : ""}>${label}</a>`).join("")}

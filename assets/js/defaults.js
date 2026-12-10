@@ -7,8 +7,8 @@ export const SETTINGS = {
   short_name: "MASTC 2027",
   venue: "James Clark Building, Zupnik Hall",
   venue_detail: "University of Maryland, College Park",
-  day1: "2027-04-02",
-  day2: "2027-04-03",
+  day1: "2027-04-16",
+  day2: "2027-04-17",
   call_opens: "2026-12-07T05:00:00Z",
   deadline: "2027-01-30T05:00:00Z",
   late_enabled: false,
@@ -47,7 +47,7 @@ export const MILESTONES = [
   { label: "Presenter confirmation and registration due", date_text: "Friday, March 12, 2027" },
   { label: "Final program published", date_text: "Monday, March 22, 2027" },
   { label: "Slides and poster PDFs due", date_text: "Wednesday, March 24, 2027" },
-  { label: "Conference", date_text: "Friday–Saturday, April 2–3, 2027", emphasis: true },
+  { label: "Conference", date_text: "Friday–Saturday, April 16–17, 2027", emphasis: true },
 ];
 
 export const CONTENT = {
@@ -59,13 +59,13 @@ export const CONTENT = {
 };
 
 export const SESSIONS = [
-  { day: "2027-04-02", title: "Registration and check-in", session_type: "registration", notes: "Badge pickup and conference materials." },
-  { day: "2027-04-02", title: "Welcome and opening remarks", session_type: "ceremony", notes: "Department and organizing committee." },
-  { day: "2027-04-02", title: "Opening activities", session_type: "general", notes: "Details to be announced after committee approval." },
-  { day: "2027-04-03", title: "Keynote presentations", session_type: "keynote", notes: "Research and industry keynotes." },
-  { day: "2027-04-03", title: "Student oral presentations", session_type: "oral", notes: "Track sessions: 12-minute talks plus 3 minutes for questions." },
-  { day: "2027-04-03", title: "Poster session", session_type: "poster", notes: "Student research posters." },
-  { day: "2027-04-03", title: "Closing remarks", session_type: "ceremony" },
+  { day: "2027-04-16", title: "Registration and check-in", session_type: "registration", notes: "Badge pickup and conference materials." },
+  { day: "2027-04-16", title: "Welcome and opening remarks", session_type: "ceremony", notes: "Department and organizing committee." },
+  { day: "2027-04-16", title: "Opening activities", session_type: "general", notes: "Details to be announced after committee approval." },
+  { day: "2027-04-17", title: "Keynote presentations", session_type: "keynote", notes: "Research and industry keynotes." },
+  { day: "2027-04-17", title: "Student oral presentations", session_type: "oral", notes: "Track sessions: 12-minute talks plus 3 minutes for questions." },
+  { day: "2027-04-17", title: "Poster session", session_type: "poster", notes: "Student research posters." },
+  { day: "2027-04-17", title: "Closing remarks", session_type: "ceremony" },
 ];
 
 export const SPEAKERS = [];
