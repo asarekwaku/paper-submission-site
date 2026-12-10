@@ -187,7 +187,7 @@ async function submissions(pane) {
   const queued = rows.filter((r) => r.review_state === "queue").length;
   count("submissions", k.unscreened);
   pane.innerHTML = `<h1 style="font-size:1.9rem">Submissions</h1>
-    <p class="muted">What authors sent in: open a paper to read the abstract and PDF, screen it, or ask the author for a clarification. Export the list or download the PDFs here. To follow a paper through review, decision and presentation, use <strong>Paper status</strong>. To give it a reviewer, use <strong>Assign papers</strong>.</p>
+    <p class="muted">Everything authors sent in. Open one to read or screen it.</p>
     <div class="kpis">
       <div class="kpi"><b>${k.total}</b><span>Active submissions</span></div>
       <div class="kpi"><b>${k.late}</b><span>Late window</span></div>
@@ -296,7 +296,7 @@ async function detail(r, reviewers, isAdmin, refresh) {
         <label class="check"><input type="checkbox" name="in_scope" ${scr.in_scope !== false ? "checked" : ""}> Within transportation scope</label>
         <label class="check"><input type="checkbox" name="duplicate" ${scr.duplicate ? "checked" : ""}> Possible substantial duplicate</label>
         <div class="field" style="margin-top:10px"><label for="d-reason">Outcome reason</label><textarea id="d-reason" name="reason" style="min-height:70px">${esc(scr.reason || "")}</textarea></div>
-        <p class="muted" style="font-size:.85rem">Screening flags have no rejection authority. Flagged abstracts still go to the assigned reviewer.</p>
+        <p class="muted" style="font-size:.85rem">Flags don't reject. Flagged abstracts still go to the reviewer.</p>
         <button class="btn btn-ghost btn-sm">Record screening</button></form></div>
     <div class="panel"><h3>Request clarification from the author</h3>
       <form id="d-clar"><div class="field"><label for="d-cmsg">Message to author</label><textarea id="d-cmsg" required style="min-height:80px"></textarea></div>
@@ -304,7 +304,7 @@ async function detail(r, reviewers, isAdmin, refresh) {
         <div class="field"><label class="check" style="margin-top:30px"><input type="checkbox" id="d-crev"> Allow a revised abstract</label></div></div>
         <button class="btn btn-ghost btn-sm">Send request</button></form></div>` : ""}` : ""}
     ${isAdmin && r.decision?.state === "sent" ? `<div class="panel"><h3>Follow-up decision</h3>
-      <p class="muted" style="font-size:.9rem">Promotions and corrections go back to the assigned reviewer and need Chief Editor approval before they are sent.</p>
+      <p class="muted" style="font-size:.9rem">Goes to the reviewer, then needs Chief Editor approval.</p>
       ${r.decision.outcome === "waitlisted" ? `<div class="toolbar"><select id="d-pout"><option value="accepted_oral">Promote to Oral</option><option value="accepted_poster">Promote to Poster</option></select>
         <label>Confirm by (ET) <input type="datetime-local" id="d-pdue"></label><button class="btn btn-dark btn-sm" id="d-promote">Start promotion</button></div>` : ""}
       <button class="btn btn-ghost btn-sm" id="d-correct">Open a correction</button></div>` : ""}`;
@@ -365,7 +365,6 @@ async function status(pane) {
   if (!statusView) statusView = mineRows.length ? "mine" : "all";
   const rows = statusView === "mine" ? mineRows : all;
   const live = rows.filter((r) => r.status !== "withdrawn");
-  const isReviewer = roles.has("reviewer");
   const k = {
     total: live.length,
     reviewing: live.filter((r) => r.reviewer && !r.review_done && !r.ce_done).length,
@@ -381,8 +380,8 @@ async function status(pane) {
       <button class="btn btn-sm ${statusView === "mine" ? "btn-dark" : "btn-ghost"}" data-view="mine" role="tab" aria-selected="${statusView === "mine"}">My papers (${mineRows.length})</button>
       <button class="btn btn-sm ${statusView === "all" ? "btn-dark" : "btn-ghost"}" data-view="all" role="tab" aria-selected="${statusView === "all"}">All paper updates (${all.length})</button></div>
     <p class="muted">${statusView === "mine"
-      ? `Papers you are working on: ${[isReviewer ? "the ones assigned to you as reviewer" : "", roles.has("chief_editor") ? "the ones waiting for a Chief Editor or that you decided or gave feedback on" : ""].filter(Boolean).join(", and ")}.`
-      : "Where every paper stands: who is reviewing it, whether the review is done and forwarded to the Chief Editor, whether the Chief Editor has decided, whether the author has been told, and the presentation details once the organizer has sent them."}</p>
+      ? "Papers you're working on."
+      : "Where every paper stands."}</p>
     <div class="kpis">
       <div class="kpi"><b>${k.total}</b><span>Papers</span></div>
       <div class="kpi"><b>${k.none}</b><span>Awaiting a reviewer</span></div>
@@ -464,7 +463,7 @@ async function reviews(pane) {
   const today = new Date().toISOString().slice(0, 10);
   let mode = todo.length ? "todo" : "all";
   pane.innerHTML = `<h1 style="font-size:1.9rem">Reviews</h1>
-    <p class="muted">These are the papers assigned to you. Open one to read the abstract and the author's paper, write your review, and recommend Accept or Reject. Your review goes to the Chief Editor, who either makes the final decision or sends you feedback with a decision. When you accept that decision, it becomes final and the author's decision message is generated automatically. The Paper status tab shows your papers and all papers.</p>
+    <p class="muted">Papers assigned to you. Open one to review.</p>
     <div class="kpis"><div class="kpi"><b>${list.length}</b><span>Assigned to you</span></div>
       <div class="kpi"><b>${todo.length}</b><span>To review</span></div>
       <div class="kpi"><b>${list.filter((a) => st(a) === "awaiting_ce").length}</b><span>With Chief Editor</span></div>
@@ -473,7 +472,7 @@ async function reviews(pane) {
         <button class="btn btn-sm" data-mode="todo">To review (${todo.length})</button>
         <button class="btn btn-sm" data-mode="all">All assigned (${list.length})</button></div>
       <div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Due</th><th>Status</th><th></th></tr></thead><tbody id="ap"></tbody></table></div>`
-      : `<div class="card empty">No papers are assigned to you right now. When an administrator assigns one, it will appear here and you'll get an email.</div>`}`;
+      : `<div class="card empty">No papers assigned yet. You'll get an email when one is.</div>`}`;
   if (!list.length) return;
   const draw = () => {
     $$("[data-mode]", pane).forEach((b) => (b.className = `btn btn-sm ${b.dataset.mode === mode ? "btn-dark" : "btn-ghost"}`));
@@ -546,7 +545,7 @@ function reviewForm(a, el) {
           <span class="hint">How the abstract should be presented if accepted. The Chief Editor can change it.</span>
           <span class="error-text" id="format-err"></span></div>
         <div class="field"><label for="author_message">Review and feedback <span class="req">*</span></label>
-          <span class="hint">Goes to the Chief Editor. When the final decision is released, this feedback is shared with the author, so keep it constructive.</span>
+          <span class="hint">Shared with the author. Keep it constructive.</span>
           <textarea id="author_message" name="author_message" style="min-height:200px">${esc(d.author_message || "")}</textarea><span class="error-text" id="author_message-err"></span></div>
         <div class="field"><label for="confidential_notes">Confidential comments to the Chief Editor (optional)</label>
           <span class="hint">Never shown to the author.</span>
@@ -642,7 +641,7 @@ async function assign(pane) {
   const list = assignAll ? papers : open;
   const opts = (p) => `<option value="">Choose a reviewer…</option>${reviewers.map((u) => `<option value="${u.id}" ${u.id === p.reviewer_id ? "selected" : ""}>${esc(u.name)} (${u.open} open)</option>`).join("")}`;
   pane.innerHTML = `<h1 style="font-size:1.9rem">Assign papers</h1>
-    <p class="muted">Assign each submitted paper to a reviewer. The reviewer gets an email and sees the paper in their Reviews tab. You can reassign a paper until its decision is sent.</p>
+    <p class="muted">Pick a reviewer for each paper. You can reassign until the decision is sent.</p>
     <div class="kpis"><div class="kpi"><b style="color:var(--danger)">${open.length}</b><span>Not assigned</span></div>
       <div class="kpi"><b>${papers.length - open.length}</b><span>Assigned</span></div>
       <div class="kpi"><b>${reviewers.length}</b><span>Reviewers</span></div></div>
@@ -674,7 +673,7 @@ async function schedule(pane) {
   const list = (await rpc("schedule_queue")).filter((x) => x.response !== "declined");
   const ready = list.filter((x) => x.pres_day && !x.schedule_sent_at);
   pane.innerHTML = `<h1 style="font-size:1.9rem">Presentation schedule</h1>
-    <p class="muted">Accepted papers whose decision has been released. For each one set the day, time and venue (plus the session for oral presentations, or the zone and poster number for posters), then send the presentation details. The email tells the author whether it is an oral or poster presentation, with all these details.</p>
+    <p class="muted">Accepted papers. Set the day, time and venue, then send the details.</p>
     <div class="kpis"><div class="kpi"><b>${list.length}</b><span>Accepted</span></div>
       <div class="kpi"><b>${list.filter((x) => !x.pres_day).length}</b><span>No slot yet</span></div>
       <div class="kpi"><b>${ready.length}</b><span>Set, not sent</span></div>
@@ -730,9 +729,8 @@ async function approvals(pane) {
   const opposite = (o) => (isAcc(o) ? "declined" : "accepted");
 
   pane.innerHTML = `<h1 style="font-size:1.9rem">Chief Editor decisions</h1>
-    <p class="muted">Read the paper and the reviewer's review. Either make the final decision yourself, or send feedback with your decision to the reviewer, who accepts it (making it final) or revises the review.
-      ${rel ? `Final decisions are released to authors automatically on ${esc(fmtET(rel))}${releaseOpen ? " (now open)" : ""}.` : ""}
-      Authors get two emails: the decision, then the presentation details (oral or poster, date, time and venue), which the organizer sends.</p>
+    <p class="muted">Decide, or send feedback to the reviewer.
+      ${rel ? `Decisions go to authors on ${esc(fmtET(rel))}${releaseOpen ? " (now open)" : ""}.` : ""}</p>
     <div class="kpis"><div class="kpi"><b>${waiting.length}</b><span>Waiting for your decision</span></div>
       <div class="kpi"><b>${back.length}</b><span>Feedback with reviewer</span></div>
       <div class="kpi"><b>${unreleased.length}</b><span>Decided, not yet released</span></div>
@@ -747,7 +745,7 @@ async function approvals(pane) {
       ${x.own_assignment ? `<div class="alert alert-warn">You are the assigned reviewer on this abstract, so another Chief Editor must decide it.</div>` : `
       <form class="ce-form" data-id="${x.decision_id}">
         <div class="field"><label for="ce-${x.decision_id}">Your feedback / notes</label>
-          <span class="hint">Seen by the reviewer and the committee. Required if you send feedback or change the recommendation.</span>
+          <span class="hint">Required if you send feedback or change the recommendation.</span>
           <textarea id="ce-${x.decision_id}" style="min-height:90px"></textarea></div>
         <label class="check"><input type="checkbox" id="ce-share-${x.decision_id}"> Also show my notes to the author with the decision</label>
         <div class="field" style="margin-top:12px"><label for="ce-fmt-${x.decision_id}">Presentation format (if accepted)</label>
@@ -760,7 +758,7 @@ async function approvals(pane) {
           <button class="btn btn-ghost" data-act="override" data-to="${opposite(x.recommended_outcome)}">Change to ${esc(OUTCOME[opposite(x.recommended_outcome)])}</button>
         </div>
         <div class="panel" style="margin-top:14px;background:transparent"><h3 style="margin-top:0">Or send feedback to the reviewer</h3>
-          <p class="muted" style="font-size:.88rem;margin:0 0 8px">The reviewer sees your feedback and your decision. When they click Accept, the decision becomes final and the author's decision message is generated automatically. They can also revise the review and resubmit it.</p>
+          <p class="muted" style="font-size:.88rem;margin:0 0 8px">The reviewer can accept your decision (making it final) or revise their review.</p>
           <div class="toolbar"><select id="ce-prop-${x.decision_id}" aria-label="Your decision" style="max-width:300px">
             ${Object.entries(CE_DECISION).map(([k, l]) => `<option value="${k}" ${k === x.recommended_outcome ? "selected" : ""}>${l}</option>`).join("")}</select>
           <button class="btn btn-ghost" data-act="feedback">Send feedback to the reviewer</button></div></div></form>`}</div>`).join("")
@@ -940,7 +938,7 @@ const clickSub = (table) => $(`[data-sub="${{ speakers: 2, sessions: 3, mileston
 function filesForm(st) {
   const el = $("#sub");
   el.innerHTML = `<div class="panel"><h3>UMD research areas and topics (PDF)</h3>
-    <p class="muted">Upload the approved original PDF. The site serves the uploaded file unchanged from public storage and links it from the Call for Abstracts.</p>
+    <p class="muted">Upload the approved PDF. It's linked from the Call for Abstracts.</p>
     <p>Current: ${st.topics_pdf_url ? `<a href="${esc(st.topics_pdf_url)}" target="_blank" rel="noopener">${esc(st.topics_pdf_url.split("/").pop())}</a>` : "none"}</p>
     <input type="file" id="topics" accept="application/pdf"> ${st.topics_pdf_url ? `<button class="btn-link" id="rm-topics">Remove link</button>` : ""}</div>
     <div class="panel"><h3>Speaker photos</h3><p class="muted">Upload an image, then paste the link into the speaker's Photo URL field.</p>
@@ -967,7 +965,7 @@ async function team(pane) {
   const d = await rpc("admin_staff");
   pane.innerHTML = `<div id="team"><h1 style="font-size:1.9rem">Team & reviewer pools</h1>
     <form class="panel" id="inv"><h3>Add a team member</h3>
-      <p class="muted" style="font-size:.9rem">Staff access is invite-only. Add the person's email and role; they then sign in at the organizer sign-in page with that address.</p>
+      <p class="muted" style="font-size:.9rem">Invite-only. They sign in with this email.</p>
       <div class="toolbar"><input type="email" id="inv-email" placeholder="name@umd.edu" required aria-label="Email" style="min-width:240px">
         <select id="inv-role" aria-label="Role">${Object.entries(ROLE_LABEL).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
         <button class="btn btn-primary btn-sm">Add</button></div></form>
@@ -978,7 +976,7 @@ async function team(pane) {
         ${PUB.tracks.some((t) => !u.pools?.includes(t.id)) ? `<select data-addpool aria-label="Add to a track pool" style="max-width:340px"><option value="">Add to a track…</option>${PUB.tracks.filter((t) => !u.pools?.includes(t.id)).map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join("")}</select>` : ""}</div>` : `<span class="muted">—</span>`}</td>
       <td class="mono">${u.open}</td></tr>`).join("")}</tbody></table></div>
     ${d.invites.length ? `<h3 style="margin-top:24px">Pending invitations</h3><ul>${d.invites.map((i) => `<li>${esc(i.email)} — ${ROLE_LABEL[i.role] || i.role}</li>`).join("")}</ul>` : ""}
-    <p class="muted" style="font-size:.88rem;margin-top:16px">New abstracts route automatically to the active reviewer in the track pool with the fewest open assignments (ties: longest since last assignment). Reviewers never receive their own submissions or abstracts where they declared a conflict.</p></div>`;
+    <p class="muted" style="font-size:.88rem;margin-top:16px">New abstracts go to the reviewer in the track pool with the fewest open papers. Nobody reviews their own work or a declared conflict.</p></div>`;
   const root = $("#team");
   $("#inv").addEventListener("submit", guard(async (e) => {
     e.preventDefault();
