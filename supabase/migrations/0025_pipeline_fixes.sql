@@ -15,8 +15,8 @@ end $$;
 revoke all on function reviewer_accept_feedback(uuid, text) from public, anon;
 grant execute on function reviewer_accept_feedback(uuid, text) to authenticated;
 
--- 2. New papers: one "New paper to assign" email to each organizer and Chief Editor
---    (once per person), instead of a "No eligible reviewer" alarm to every admin.
+-- 2. New papers: one "New paper to assign" email to each organizer
+--    (organizers only, once per person), instead of a "No eligible reviewer" alarm.
 do $m$
 declare src text := pg_get_functiondef('route_submission(uuid,uuid)'::regprocedure);
 begin
@@ -28,7 +28,7 @@ begin
       format(E'A new paper, %s "%s", was submitted and needs a reviewer.\n\nSign in to the staff workspace and open the Assign papers tab to choose one.',
         s.ref, (select title from submission_versions where submission_id = s.id and version = s.current_version)))
     from (select distinct p.email from user_roles r join profiles p on p.id = r.user_id
-          where r.active and r.role in ('admin', 'chief_editor') and p.email is not null) x;$r$);
+          where r.active and r.role = 'admin' and p.email is not null) x;$r$);
   -- Assignment email names the paper and the due date.
   src := replace(src, $r$'A new abstract has been assigned to you for review. Sign in to the staff workspace to read it.'$r$,
     $r$format(E'Paper %s "%s" has been assigned to you for review. Please submit your review by %s.\n\nSign in to the staff workspace (Reviews tab) to read it.', s.ref, (select title from submission_versions where submission_id = s.id and version = s.current_version), to_char(case when s.submit_window = 'late' then e.late_review_due else e.review_due end, 'FMMonth FMDD, YYYY'))$r$);
