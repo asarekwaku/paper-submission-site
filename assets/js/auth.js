@@ -123,7 +123,7 @@ export function signIn(el, { heading = "Log in", intro = "", staff = false, subm
     </div></section>`;
     el.querySelectorAll('input[name="login-as"]').forEach((r) => r.addEventListener("change", () => {
       const isStaff = r.value !== "student";
-      sessionStorage.setItem("mastc-as-role", r.value);
+      sessionStorage.setItem("mastc-as-role", r.value); localStorage.setItem("mastc-as-role", r.value);
       sessionStorage.setItem("mastc-as", isStaff ? "staff" : "student");
       // Switch to the page for that role, unless we're already on it.
       if (isStaff !== staff) location.href = url(isStaff ? "staff/index.html" : "portal/index.html");

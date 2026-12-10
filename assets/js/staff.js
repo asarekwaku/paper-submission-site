@@ -91,13 +91,22 @@ function mfa(main, s) {
 }
 
 // ── Shell ──
+// The role picked at "Log in as" decides which tabs show. Organizer-only tabs
+// (submissions, website content, team) appear only when viewing as Organizer.
+const ROLE_LABEL = { reviewer: "Reviewer", chief_editor: "Chief Editor", organizer: "Organizer" };
+const viewRoles = () => [...["reviewer", "chief_editor"].filter((r) => roles.has(r)), ...(roles.has("admin") ? ["organizer"] : [])];
+function viewAs() {
+  const v = viewRoles(), picked = sessionStorage.getItem("mastc-as-role") || localStorage.getItem("mastc-as-role");
+  return v.includes(picked) ? picked : v[v.length - 1];
+}
+const asOrg = () => viewAs() === "organizer" && roles.has("admin") && ME.admin_ok;
 const TABS = [
-  ["reviews", "Reviews", () => roles.has("reviewer")],
-  ["status", "Paper status", () => ["reviewer", "chief_editor"].some((r) => roles.has(r)) || (roles.has("admin") && ME.admin_ok)],
-  ["submissions", "Submissions", () => roles.has("admin") && ME.admin_ok],
-  ["approvals", "Chief Editor decisions", () => roles.has("chief_editor")],
-  ["content", "Website content", () => roles.has("admin") && ME.admin_ok],
-  ["team", "Team & reviewer pools", () => roles.has("admin") && ME.admin_ok],
+  ["reviews", "Reviews", () => roles.has("reviewer") && viewAs() !== "chief_editor"],
+  ["status", "Paper status", () => ["reviewer", "chief_editor"].some((r) => roles.has(r)) || asOrg()],
+  ["submissions", "Submissions", asOrg],
+  ["approvals", "Chief Editor decisions", () => roles.has("chief_editor") && viewAs() !== "reviewer"],
+  ["content", "Website content", asOrg],
+  ["team", "Team & reviewer pools", asOrg],
 ];
 
 function shell(main, s) {
@@ -106,10 +115,12 @@ function shell(main, s) {
     <nav class="staff-nav" aria-label="Workspace">
       ${tabs.map(([k, l]) => `<button data-tab="${k}">${l}<span class="count" data-count="${k}" hidden></span></button>`).join("")}
       <div class="who">${esc(ME.name || s.user.email)}<br><span style="font-size:.8rem">${[...roles].map((r) => r.replace("_", " ")).join(", ")}</span><br>
+        ${viewRoles().length > 1 ? `<label style="font-size:.8rem;display:block;margin:8px 0 4px">Viewing as <select id="view-as">${viewRoles().map((r) => `<option value="${r}" ${r === viewAs() ? "selected" : ""}>${ROLE_LABEL[r]}</option>`).join("")}</select></label>` : ""}
         <button class="btn-link" id="so">Sign out</button></div>
     </nav>
     <div class="staff-main" id="pane"></div></div>`;
   $("#so").addEventListener("click", signOut);
+  $("#view-as")?.addEventListener("change", (e) => { sessionStorage.setItem("mastc-as-role", e.target.value); localStorage.setItem("mastc-as-role", e.target.value); shell(main, s); });
   $$(".staff-nav button[data-tab]").forEach((b) => b.addEventListener("click", () => go(b.dataset.tab)));
   if (roles.has("admin") && !ME.admin_ok) toast("Admin tools need two-step verification. Sign in again to enable them.");
   const wanted = new URLSearchParams(location.search).get("tab");
