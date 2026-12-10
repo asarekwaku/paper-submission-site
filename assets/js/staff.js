@@ -15,6 +15,18 @@ const CE_DECISION = { accepted_poster: "Accept for Poster Presentation", accepte
 const autoMessage = (o, ref, title) => isAcc(o)
   ? `Congratulations! Your abstract ${ref}, "${title}", has been accepted for ${o === "accepted_oral" ? "Oral Presentation" : o === "accepted_poster" ? "Poster Presentation" : "presentation"} at the ${PUB.settings.name} (${PUB.settings.short_name}).`
   : `Thank you for submitting your abstract ${ref}, "${title}", to the ${PUB.settings.name} (${PUB.settings.short_name}). After careful review, we regret that it has not been accepted for presentation.`;
+// Editable email the reviewer sends to the author once the decision is final.
+const emailTemplate = (o, a, d) => {
+  const st = PUB.settings, staged = st.staged_notices !== false, t = a.packet?.title || "", fb = (d.author_message || "").trim();
+  const fmt = o === "accepted_oral" ? "Oral Presentation" : o === "accepted_poster" ? "Poster Presentation" : "presentation";
+  const sign = `\n\nBest regards,\n${ME.name || ""}${ME.name ? "\n" : ""}${st.short_name} Review Committee`;
+  return isAcc(o)
+    ? `Dear Author,\n\nCongratulations! Your abstract ${a.ref}, "${t}", has been accepted for ${staged ? "presentation" : fmt} at the ${st.name} (${st.short_name}).${fb ? `\n\nReviewer feedback:\n${fb}` : ""}\n\nWe look forward to seeing you at the conference.${sign}`
+    : `Dear Author,\n\nThank you for submitting your abstract ${a.ref}, "${t}", to the ${st.name} (${st.short_name}). After careful review, we regret that it has not been accepted for presentation.${fb ? `\n\nReviewer feedback:\n${fb}` : ""}\n\nWe appreciate your interest and encourage you to submit again in the future.${sign}`;
+};
+const emailBox = (o, a, d) => `<p style="margin:.8em 0 .3em"><strong>Email to the author</strong> (edit it as you like):</p>
+  <textarea id="r-email" style="min-height:220px;width:100%">${esc(emailTemplate(o, a, d))}</textarea>
+  ${isAcc(o) ? `<p class="muted" style="font-size:.85rem;margin:4px 0 0">The confirmation deadline and next steps are added to the end automatically.</p>` : ""}`;
 const historyHtml = (h, { forCe = false } = {}) => (h || []).length ? `<div class="panel" style="margin-top:12px"><h3>${forCe ? "Your earlier feedback to the reviewer" : "Chief Editor feedback history"}</h3>
   ${h.map((f, i) => `<div style="border-left:3px solid var(--line, #ddd);padding:4px 0 4px 12px;margin:0 0 10px">
     <p class="muted" style="font-size:.85rem;margin:0">Round ${i + 1} · ${esc(fmtET(f.created_at))}${f.by ? ` · ${esc(f.by)}` : ""}${f.proposed_outcome ? ` · decision: <strong>${esc(CE_DECISION[f.proposed_outcome] || f.proposed_outcome)}</strong>` : ""}
@@ -547,9 +559,10 @@ function reviewForm(a, el) {
       <p class="muted" style="font-size:.88rem">Due ${esc(a.due_date || "—")}.</p>
       ${d.state === "changes_requested" ? `<div class="alert alert-warn"><strong>Feedback from the Chief Editor on your review</strong>${paras(d.ce_comment)}
         ${d.ce_proposed_outcome ? `<p style="margin:.6em 0 0">Chief Editor's decision: <strong>${esc(CE_DECISION[d.ce_proposed_outcome] || d.ce_proposed_outcome)}</strong></p>
-          <p style="margin:.6em 0 .3em">If you agree, accept it. This message is then generated for the author:</p>
-          <div class="preview" style="padding:12px;font-size:.92rem">${esc(autoMessage(d.ce_proposed_outcome, a.ref, a.packet.title))}</div>
-          <div class="toolbar" style="margin-top:10px"><button type="button" class="btn btn-primary" id="r-accept-ce">Accept the Chief Editor's decision</button></div>
+          <p style="margin:.6em 0 0">If you agree, accept it and send your response to the author.</p>
+          ${emailBox(d.ce_proposed_outcome, a, d)}
+          <div class="toolbar" style="margin-top:10px"><button type="button" class="btn btn-primary" id="r-send">Accept and send to the author</button>
+            <button type="button" class="btn btn-ghost" id="r-accept-ce">Accept, send on the decision date</button></div>
           <p class="muted" style="font-size:.85rem;margin:6px 0 0">Or change your review below and submit it again.</p>` : ""}</div>` : ""}
       <fieldset style="border:none;padding:0;margin:0 0 14px" ${locked ? "disabled" : ""}>
         <legend class="sr-only">Review</legend>
@@ -575,7 +588,8 @@ function reviewForm(a, el) {
           <p style="margin:.4em 0 0">${changed ? `The Chief Editor changed your recommendation of ${esc(OUTCOME[rec])}.` : "The Chief Editor accepted your recommendation."}
           ${d.state === "sent" ? `Released to the author ${esc(fmtET(d.sent_at))}.` : "It will be released to the author on the decision date."}</p>
           ${d.decision_message ? `<p style="margin:.6em 0 .3em"><strong>Decision message for the author:</strong></p><div class="preview" style="padding:12px;font-size:.92rem">${esc(d.decision_message)}</div>` : ""}
-          ${d.ce_comment ? `<p style="margin:.6em 0 0"><strong>Chief Editor's notes:</strong></p>${paras(d.ce_comment)}` : ""}</div>`
+          ${d.ce_comment ? `<p style="margin:.6em 0 0"><strong>Chief Editor's notes:</strong></p>${paras(d.ce_comment)}` : ""}
+          ${d.state === "approved" ? `${emailBox(d.outcome, a, d)}<div class="toolbar" style="margin-top:10px"><button type="button" class="btn btn-primary" id="r-send">Send to the author now</button></div>` : ""}</div>`
         : d.state === "awaiting_ce" ? `<div class="alert alert-info">Submitted to the Chief Editor. You recommended <strong>${esc(OUTCOME[rec] || "—")}</strong>. You'll get an email when the final decision is made.</div>`
         : `<div class="toolbar"><button type="button" class="btn btn-ghost" id="r-save">Save draft</button><button type="button" class="btn btn-primary" id="r-submit">Submit to Chief Editor</button></div>`}
       ${historyHtml(d.history)}
@@ -608,6 +622,13 @@ function reviewForm(a, el) {
     const res = await rpc("submit_recommendation", { p_assignment: a.assignment_id });
     if (!res.ok) { Object.entries(res.errors).forEach(([k, v]) => { const t = $(`#${k}-err`); if (t) t.textContent = v; }); return toast("Complete the highlighted items", true); }
     toast("Submitted to the Chief Editor"); openAssignment = null; reload();
+  }));
+  $("#r-send")?.addEventListener("click", guard(async () => {
+    const body = $("#r-email").value;
+    if (!body.trim()) return toast("Write the email to the author", true);
+    if (!confirm(d.state === "changes_requested" ? `Accept the Chief Editor's decision (${CE_DECISION[d.ce_proposed_outcome]}) and email the author now?` : "Email the decision to the author now?")) return;
+    await rpc("reviewer_send_to_author", { p_assignment: a.assignment_id, p_email: body });
+    toast("Sent. The author will receive the email."); openAssignment = null; reload();
   }));
   $("#r-accept-ce")?.addEventListener("click", guard(async () => {
     if (!confirm(`Accept the Chief Editor's decision (${CE_DECISION[d.ce_proposed_outcome]})? It becomes the final decision.`)) return;
