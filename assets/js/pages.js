@@ -95,7 +95,7 @@ function home({ settings: s, tracks, milestones, content, sessions }) {
       <p class="eyebrow">${w.open ? "Call for abstracts now open" : w.kind === "before" ? "Call for abstracts opens " + fmtET(s.call_opens, { time: false }) : "Call for abstracts"}</p>
       <h1>${esc(s.name)}</h1>
       <p class="host">Hosted by the Department of Civil and Environmental Engineering<br><strong>University of Maryland</strong></p>
-      <p class="lede">${fmtDay(s.day1, false).replace(/, \d{4}$/, "")}–${new Date(s.day2 + "T00:00:00Z").getUTCDate()}, ${s.day2.slice(0, 4)}, at ${esc(s.venue)}, ${esc(s.venue_detail)}</p>
+      <p class="lede">${fmtDay(s.day1, false).replace(/, \d{4}$/, "")}–${new Date(s.day2 + "T00:00:00Z").getUTCDate()}, ${s.day2.slice(0, 4)}, at ${esc(s.venue)}</p>
       <div class="hero-actions">
         ${primaryCta(s)}
         <a class="btn btn-outline-light" href="${url("call.html")}">Read the call</a>
