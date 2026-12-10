@@ -382,31 +382,27 @@ async function status(pane) {
     <p class="muted">${statusView === "mine"
       ? "Papers you're working on."
       : "Where every paper stands."}</p>
-    <div class="kpis">
-      <div class="kpi"><b>${k.total}</b><span>Papers</span></div>
-      <div class="kpi"><b>${k.none}</b><span>Awaiting a reviewer</span></div>
-      <div class="kpi"><b>${k.reviewing}</b><span>Under review</span></div>
-      <div class="kpi"><b>${k.ce}</b><span>With Chief Editor</span></div>
-      <div class="kpi"><b style="color:var(--ok, #1a7f37)">${k.acc}</b><span>Accepted</span></div>
-      <div class="kpi"><b style="color:var(--danger)">${k.rej}</b><span>Rejected</span></div>
-      <div class="kpi"><b>${k.sent}</b><span>Sent to author</span></div>
-      <div class="kpi"><b>${k.pres}</b><span>Presentation details sent</span></div>
+    <div class="kpis kpis-8" role="group" aria-label="Filter papers by status">
+      ${[["", k.total, "Papers"], ["none", k.none, "Awaiting a reviewer"], ["reviewing", k.reviewing, "Under review"], ["ce", k.ce, "With Chief Editor"],
+        ["acc", k.acc, "Accepted", "color:var(--ok, #1a7f37)"], ["rej", k.rej, "Rejected", "color:var(--danger)"], ["sent", k.sent, "Sent to author"], ["pres", k.pres, "Presentation details sent"]]
+        .map(([f, n, label, css]) => `<button type="button" class="kpi" data-kpi="${f}" aria-pressed="${f === ""}"><b${css ? ` style="${css}"` : ""}>${n}</b><span>${label}</span></button>`).join("")}
     </div>
     <div class="toolbar">
       <input type="search" id="sb-q" placeholder="Search ID, title or reviewer" aria-label="Search">
       <select id="sb-f" aria-label="Filter by status"><option value="">All papers</option><option value="none">Awaiting a reviewer</option><option value="reviewing">Under review</option>
-        <option value="ce">With Chief Editor</option><option value="acc">Accepted</option><option value="rej">Rejected</option><option value="pres">Presentation details sent</option><option value="withdrawn">Withdrawn</option></select>
+        <option value="ce">With Chief Editor</option><option value="acc">Accepted</option><option value="rej">Rejected</option><option value="sent">Sent to author</option><option value="pres">Presentation details sent</option><option value="withdrawn">Withdrawn</option></select>
 
     </div>
     <div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Reviewer</th><th>Review</th><th>Chief Editor</th><th>Sent to author</th><th>Paper status</th><th>Presentation</th></tr></thead><tbody id="sb-tb"></tbody></table></div>
     <p class="muted" id="sb-n" style="font-size:.88rem"></p>`;
   const match = (r, f) => ({
     none: !r.reviewer && !r.ce_done && r.status !== "withdrawn", reviewing: r.reviewer && !r.review_done && !r.ce_done && r.status !== "withdrawn",
-    ce: r.review_done && !r.ce_done && r.status !== "withdrawn", acc: r.ce_done && isAcc(r.final), rej: r.ce_done && !isAcc(r.final), pres: !!r.pres, withdrawn: r.status === "withdrawn",
+    ce: r.review_done && !r.ce_done && r.status !== "withdrawn", acc: r.ce_done && isAcc(r.final), rej: r.ce_done && !isAcc(r.final), sent: !!r.sent_at, pres: !!r.pres, withdrawn: r.status === "withdrawn",
   })[f];
   const draw = () => {
     const q = $("#sb-q").value.trim().toLowerCase(), f = $("#sb-f").value;
     const list = rows.filter((r) => (!q || [r.ref, r.title, r.reviewer].some((x) => (x || "").toLowerCase().includes(q))) && (!f || match(r, f)));
+    $$("[data-kpi]", pane).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.kpi === f)));
     $("#sb-tb").innerHTML = list.map((r) => {
       const [st, cls, sub] = paperStatus(r);
       return `<tr>
@@ -428,6 +424,11 @@ async function status(pane) {
   };
   $$(".toolbar input, .toolbar select", pane).forEach((x) => x.addEventListener("input", draw));
   $$("[data-view]", pane).forEach((b) => b.addEventListener("click", () => { statusView = b.dataset.view; go("status"); }));
+  $$("[data-kpi]", pane).forEach((b) => b.addEventListener("click", () => {
+    const f = $("#sb-f");
+    f.value = b.dataset.kpi && f.value === b.dataset.kpi ? "" : b.dataset.kpi;
+    draw();
+  }));
   draw();
 }
 
