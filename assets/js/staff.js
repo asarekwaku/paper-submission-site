@@ -204,12 +204,7 @@ async function submissions(pane) {
       ${isAdmin ? `<span style="flex:1"></span><button class="btn btn-ghost btn-sm" id="zip">Download PDFs (ZIP)</button><button class="btn btn-ghost btn-sm" id="csv">Export CSV</button>
         ${k.queue ? `<button class="btn btn-dark btn-sm" id="route">Route queued abstracts</button>` : ""}` : ""}
     </div>
-    <div class="toolbar bulkbar" id="bulk">
-      <span id="b-n" class="muted" style="font-size:.9rem">0 selected</span>
-      <select id="b-rev" aria-label="Reviewer for selected papers"><option value="">Assign selected to…</option>${reviewers.map((u) => `<option value="${u.id}">${esc(u.name || u.email)} — ${u.open} open</option>`).join("")}</select>
-      <button class="btn btn-dark btn-sm" id="b-go" disabled>Assign selected</button>
-      <button class="btn-link" id="b-clear" hidden>Clear selection</button></div>
-    <div class="table-wrap"><table class="data"><thead><tr><th style="width:36px"><label class="check" title="Select all shown"><input type="checkbox" id="b-all" aria-label="Select all assignable papers shown"></label></th><th>ID</th><th>Title</th><th>Track</th><th>Reviewer</th><th>Review</th><th>Decision</th><th>Confirmation</th></tr></thead><tbody id="tb"></tbody></table></div>
+    <div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Reviewer</th><th>Review</th><th>Decision</th><th>Confirmation</th></tr></thead><tbody id="tb"></tbody></table></div>
     <p class="muted" id="n" style="font-size:.88rem"></p>
     <dialog id="det"><div class="dlg-body" id="det-body"></div><div class="dlg-foot"><button class="btn btn-ghost" id="det-close">Close</button></div></dialog>`;
 
@@ -225,18 +220,10 @@ async function submissions(pane) {
   const sel = new Set();
   let shown = [];
   const assignable = (r) => r.status === "submitted" && !r.review_done;
-  const syncBulk = () => {
-    const n = sel.size, ok = shown.filter(assignable);
-    $("#b-n").textContent = `${n} selected`;
-    $("#b-go").disabled = !n || !$("#b-rev").value;
-    $("#b-clear").hidden = !n;
-    $("#b-all").checked = ok.length > 0 && ok.every((r) => sel.has(r.id));
-  };
   const draw = () => {
     const list = filtered();
     shown = list;
     $("#tb").innerHTML = list.map((r) => `<tr class="clickable" data-id="${r.id}" tabindex="0">
-      <td>${assignable(r) ? `<label class="check"><input type="checkbox" data-sel="${r.id}" ${sel.has(r.id) ? "checked" : ""} aria-label="Select ${esc(r.ref)}"></label>` : ""}</td>
       <td class="mono">${esc(r.ref)}${r.window === "late" ? ` <span class="chip">late</span>` : ""}</td>
       <td>${esc(r.title)}${r.screening?.outcome === "flagged" ? ` <span class="chip" style="background:#ffe6d9">flagged</span>` : ""}${r.clarification && !r.clarification.responded_at ? ` <span class="chip">clarification</span>` : ""}</td>
       <td><span class="chip ${trackClass(r.track_id)}"><span class="dot"></span>T${r.track_id}</span></td>
@@ -244,40 +231,15 @@ async function submissions(pane) {
       <td><span class="state-pill" data-s="${r.review_state}">${STATE[r.review_state]}</span></td>
       <td>${r.decision?.outcome ? esc(OUTCOME[r.decision.outcome]) + (r.decision.state === "sent" ? "" : ` <small class="muted">(${STATE[r.decision.state] || r.decision.state})</small>`) : "—"}</td>
       <td>${r.decision?.response ? `<span class="${r.decision.response === "confirmed" ? "badge-yes" : "badge-no"}">${r.decision.response}</span>` : r.decision?.state === "sent" && /accepted/.test(r.decision.outcome) ? "Awaiting" : "—"}</td></tr>`).join("")
-      || `<tr><td colspan="8" class="empty">No submissions match.</td></tr>`;
-    syncBulk();
+      || `<tr><td colspan="7" class="empty">No submissions match.</td></tr>`;
     $("#n").textContent = `${list.length} of ${rows.length} shown`;
   };
   $$(".toolbar input, .toolbar select", pane).forEach((x) => x.addEventListener("input", draw));
   draw();
   const open = (id) => detail(rows.find((r) => r.id === id), reviewers, isAdmin, () => go("submissions"));
   $("#tb").addEventListener("click", (e) => {
-    const cb = e.target.closest("[data-sel]");
-    if (cb) { cb.checked ? sel.add(cb.dataset.sel) : sel.delete(cb.dataset.sel); return syncBulk(); }
-    if (e.target.closest("label.check")) return;
     const tr = e.target.closest("tr[data-id]"); if (tr) open(tr.dataset.id);
   });
-  $("#b-all").addEventListener("change", (e) => { shown.filter(assignable).forEach((r) => (e.target.checked ? sel.add(r.id) : sel.delete(r.id))); draw(); });
-  $("#b-rev").addEventListener("change", syncBulk);
-  $("#b-clear").addEventListener("click", () => { sel.clear(); draw(); });
-  $("#b-go").addEventListener("click", guard(async (e) => {
-    const rev = $("#b-rev").value, who = reviewers.find((u) => u.id === rev);
-    const picked = rows.filter((r) => sel.has(r.id) && assignable(r));
-    const todo = picked.filter((r) => r.reviewer_id !== rev);
-    const moving = todo.filter((r) => r.reviewer_id).length;
-    if (!todo.length) return toast(`All selected papers are already assigned to ${who?.name || who?.email}`, true);
-    if (!confirm(`Assign ${todo.length} paper(s) to ${who?.name || who?.email}?` + (moving ? `\n\n${moving} of them already have another reviewer. Reassigning ends that reviewer's work and discards any review not yet decided.` : ""))) return;
-    e.target.disabled = true; e.target.textContent = "Assigning…";
-    const failed = [];
-    for (const r of todo) {
-      try { await rpc("admin_assign", { p_sub: r.id, p_reviewer: rev }); }
-      catch (err) { failed.push(`${r.ref}: ${err.message}`); }
-    }
-    const done = todo.length - failed.length;
-    if (failed.length) alertList(`${done} assigned. ${failed.length} could not be assigned:`, failed);
-    else toast(`${done} paper(s) assigned to ${who?.name || who?.email}`);
-    go("submissions");
-  }));
   $("#tb").addEventListener("keydown", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr && e.key === "Enter") open(tr.dataset.id); });
   $("#det-close").addEventListener("click", () => $("#det").close());
   $("#route")?.addEventListener("click", guard(async () => { const r = await rpc("admin_route_queue"); toast(`${r.assigned} abstract(s) assigned`); go("submissions"); }));
@@ -328,10 +290,7 @@ async function detail(r, reviewers, isAdmin, refresh) {
     <p class="muted" style="font-size:.9rem">Reviewer: <strong>${esc(r.reviewer || "unassigned")}</strong>${r.due_date ? ` · due ${esc(r.due_date)}` : ""} · Version ${r.version} · ${esc(trackName(PUB.tracks, r.track_id))}</p>
     ${p ? `${packetHtml(p)}<div class="toolbar" style="margin-top:12px"><button class="btn btn-ghost btn-sm" id="d-pdf">Download PDF</button>${p.attachment_path ? `<button class="btn btn-ghost btn-sm" id="d-att">Open author's attached PDF</button>` : ""}</div>` : `<p class="muted">Abstract text is available to administrators.</p>`}
     ${r.status === "submitted" ? `
-    <div class="panel"><h3>Assign reviewer</h3>
-      <div class="toolbar"><select id="d-rev" aria-label="Reviewer"><option value="">Choose a reviewer…</option>${eligible.map((u) => `<option value="${u.id}">${esc(u.name || u.email)} — ${u.open} open${u.pools?.includes(r.track_id) ? " · in track pool" : ""}</option>`).join("")}</select>
-      <button class="btn btn-dark btn-sm" id="d-assign">${r.reviewer_id ? "Reassign" : "Assign"}</button></div>
-      <p class="muted" style="font-size:.85rem;margin:0">Reassigning ends the current assignment and invalidates any unsent recommendation. Each change is recorded.</p></div>
+    <p class="muted" style="font-size:.9rem">To assign or reassign a reviewer, use the <strong>Assign papers</strong> tab.</p>
     ${isAdmin ? `<div class="panel"><h3>Initial screening</h3>
       <form id="d-scr">
         <label class="check"><input type="checkbox" name="eligible" ${scr.eligible !== false ? "checked" : ""}> Presenter is an eligible student</label>
