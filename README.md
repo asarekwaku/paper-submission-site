@@ -14,7 +14,7 @@ There is no build step. The site is plain HTML and JavaScript modules, so you ca
 
 **Public pages:** Home, Call for Abstracts (tracks, important dates, deadline card, topics PDF), Program, Speakers, Presenter Information, Venue & Contact. Content, dates, speakers, sessions and tracks are edited in the staff workspace, with no code changes.
 
-**Student portal** (`/portal/`):
+**Author portal** (`/portal/`):
 - passwordless sign-in by email code;
 - one entry per abstract, saved automatically as a draft;
 - a live word counter that uses the same rule as the server (whitespace-separated words, 300 maximum, abstract body only);
