@@ -245,24 +245,16 @@ section.block.alt { background: var(--panel); }
 .callout { border-left: 4px solid var(--gold); background: var(--gold-tint); padding: 14px 18px; margin: 1.2em 0; border-radius: 0 6px 6px 0; }
 .callout.info { border-color: var(--teal); background: var(--panel); }
 
-/* ── Host photo band (home page) ── */
-.photo-band {
-  position: relative; color: #fff; isolation: isolate;
-  background: var(--teal) var(--img) center 45% / cover no-repeat;
-  border-top: 4px solid var(--gold);
-}
-.photo-band::before {
-  content: ""; position: absolute; inset: 0; z-index: -1;
-  background: linear-gradient(90deg, rgba(0, 0, 0, .78) 0%, rgba(0, 0, 0, .45) 50%, rgba(0, 0, 0, .05) 100%);
-}
-.photo-band .wrap { padding-top: 120px; padding-bottom: 112px; }
-.photo-band h2 { color: #fff; margin: 0; max-width: 16em; }
-.photo-band p { color: var(--on-dark); max-width: 32em; margin: .6em 0 0; }
+/* ── Host photo band (home page): text panel beside the full photo ── */
+.photo-band { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); background: var(--teal); color: #fff; border-top: 4px solid var(--gold); }
+.photo-band-text { align-self: center; padding: 56px 48px 56px max(32px, calc((100vw - var(--wrap)) / 2 + 32px)); }
+.photo-band h2 { color: #fff; margin: 0; }
+.photo-band p { color: var(--on-dark); margin: .6em 0 0; max-width: 30em; }
 .photo-band .eyebrow { color: var(--gold); }
+.photo-band img { display: block; width: 100%; height: auto; }
 @media (max-width: 760px) {
-  .photo-band .wrap { padding-top: 72px; padding-bottom: 68px; }
-  .photo-band { background-position: 35% 45%; }
-  .photo-band::before { background: rgba(0, 0, 0, .66); }
+  .photo-band { grid-template-columns: 1fr; }
+  .photo-band-text { padding: 44px 24px 36px; }
 }
 
 /* ── CTA band ── */
