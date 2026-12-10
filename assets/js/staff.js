@@ -93,7 +93,7 @@ function mfa(main, s) {
 // ── Shell ──
 // The role picked at "Log in as" decides which tabs show. Organizer-only tabs
 // (submissions, website content, team) appear only when viewing as Organizer.
-const ROLE_LABEL = { reviewer: "Reviewer", chief_editor: "Chief Editor", organizer: "Organizer" };
+const VIEW_LABEL = { reviewer: "Reviewer", chief_editor: "Chief Editor", organizer: "Organizer" };
 const viewRoles = () => [...["reviewer", "chief_editor"].filter((r) => roles.has(r)), ...(roles.has("admin") ? ["organizer"] : [])];
 function viewAs() {
   const v = viewRoles(), picked = sessionStorage.getItem("mastc-as-role") || localStorage.getItem("mastc-as-role");
@@ -116,7 +116,7 @@ function shell(main, s) {
     <nav class="staff-nav" aria-label="Workspace">
       ${tabs.map(([k, l]) => `<button data-tab="${k}">${l}<span class="count" data-count="${k}" hidden></span></button>`).join("")}
       <div class="who">${esc(ME.name || s.user.email)}<br><span style="font-size:.8rem">${[...roles].map((r) => r.replace("_", " ")).join(", ")}</span><br>
-        ${viewRoles().length > 1 ? `<label style="font-size:.8rem;display:block;margin:8px 0 4px">Viewing as <select id="view-as">${viewRoles().map((r) => `<option value="${r}" ${r === viewAs() ? "selected" : ""}>${ROLE_LABEL[r]}</option>`).join("")}</select></label>` : ""}
+        ${viewRoles().length > 1 ? `<label style="font-size:.8rem;display:block;margin:8px 0 4px">Viewing as <select id="view-as">${viewRoles().map((r) => `<option value="${r}" ${r === viewAs() ? "selected" : ""}>${VIEW_LABEL[r]}</option>`).join("")}</select></label>` : ""}
         <button class="btn-link" id="so">Sign out</button></div>
     </nav>
     <div class="staff-main" id="pane"></div></div>`;
