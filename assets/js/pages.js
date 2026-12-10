@@ -114,7 +114,6 @@ function home({ settings: s, tracks, milestones, content, sessions }) {
           <li><strong>Get feedback early.</strong> Work in progress is welcome; reviewers and audiences respond to research at any stage.</li>
           <li><strong>Meet the field.</strong> Two days with fellow students, researchers and future employers.</li>
         </ul>
-        ${paras(content.home_intro)}
       </div>
       ${deadlineBox(s, { lim })}
     </div>
