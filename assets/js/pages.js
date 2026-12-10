@@ -23,6 +23,7 @@ const IMG = {
   speakers: "1531058020387-3be344556be6",   // lecture hall with audience
   presenters: "1712903911017-7c10a3c4b3e5", // student presenting a poster
   venue: "1494351651467-29e2791a2cee",      // campus at night
+  clark: "assets/img/clark-hall.jpg",       // A. James Clark Hall and the engineering complex (bb's photo)
   tracks: [
     "1570179011638-67891aa17942",           // light trails: data and ITS
     "1594306280489-ddaaf2439841",           // traffic signal: operations and safety
@@ -30,7 +31,7 @@ const IMG = {
     "1474487548417-781cb71495f3",           // freight locomotive: rail and freight
   ],
 };
-const photo = (id, w, h) => `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}${h ? `&h=${h}` : ""}&q=70`;
+const photo = (id, w, h) => id.startsWith("assets/") ? url(id) : `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}${h ? `&h=${h}` : ""}&q=70`;
 const trackImg = (i) => IMG.tracks[i % IMG.tracks.length];
 
 function banner(img, title, sub = "", ribbon = "") {
@@ -227,7 +228,7 @@ function program({ settings: s, sessions }) {
   const days = [s.day1, s.day2];
   const lead = { [s.day1]: "Registration and opening activities", [s.day2]: "Presentation program" };
   $("#main").innerHTML = `
-  ${banner(IMG.program, "Program", "Friday opens the conference with registration and welcome activities. Saturday is dedicated to keynotes, student oral talks and posters. Session times, rooms and presenters are added once approved.")}
+  ${banner(IMG.clark, "Program", "Friday opens the conference with registration and welcome activities. Saturday is dedicated to keynotes, student oral talks and posters. Session times, rooms and presenters are added once approved.")}
   <section class="block"><div class="wrap narrow">
     ${days.map((d) => {
       const list = sessions.filter((x) => x.day === d);
