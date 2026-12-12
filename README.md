@@ -31,7 +31,7 @@ There is no build step. The site is plain HTML and JavaScript modules, so you ca
 - **Track chair:** sees progress for their own track and reassigns within it.
 
 **Server-side rules** (`supabase/migrations/0001_schema.sql`). Every rule below is enforced in the database, not in the browser:
-- submission windows in Eastern Time, with the deadline as an exclusive cutoff (January 20 at 11:59 p.m. is accepted; midnight is rejected);
+- submission windows in Eastern Time, with the deadline as an exclusive cutoff (March 1 at 11:59 p.m. is accepted; midnight is rejected);
 - an optional late window;
 - 300-word limit;
 - one reference number per abstract, even when a submit request is repeated;
