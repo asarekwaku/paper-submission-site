@@ -377,8 +377,8 @@ async function status(pane) {
     <p class="muted">${statusView === "mine"
       ? "Papers you're working on."
       : "Where every paper stands."}</p>
-    <div class="kpis kpis-8" role="group" aria-label="Filter papers by status">
-      ${[["", k.total, "Papers"], ["none", k.none, "Awaiting a reviewer"], ["reviewing", k.reviewing, "Under review"], ["ce", k.ce, "With Chief Editor"],
+    <div class="kpis ${org ? "kpis-9" : "kpis-8"}" role="group" aria-label="Filter papers by status">
+      ${[["", k.total, "Papers"], ...(org ? [["new", subList.filter((r) => isNew(r)).length, "New submissions"]] : []), ["none", k.none, "Awaiting a reviewer"], ["reviewing", k.reviewing, "Under review"], ["ce", k.ce, "With Chief Editor"],
         ["acc", k.acc, "Accepted", "color:var(--ok, #1a7f37)"], ["rej", k.rej, "Rejected", "color:var(--danger)"], ["sent", k.sent, "Sent to author"], ["pres", k.pres, "Presentation details sent"]]
         .map(([f, n, label, css]) => `<button type="button" class="kpi" data-kpi="${f}" aria-pressed="${f === ""}"><b${css ? ` style="${css}"` : ""}>${n}</b><span>${label}</span></button>`).join("")}
     </div>
@@ -427,7 +427,7 @@ async function status(pane) {
   };
   $$(".toolbar input, .toolbar select", pane).forEach((x) => x.addEventListener("input", draw));
   $$("[data-view]", pane).forEach((b) => b.addEventListener("click", () => { statusView = b.dataset.view; go("status"); }));
-  const open = (id) => { markSeen(id); draw(); count("status", subList.filter((r) => isNew(r)).length); detail(sub[id], [], true, () => go("status")); };
+  const open = (id) => { markSeen(id); draw(); const n = subList.filter((r) => isNew(r)).length; count("status", n); const nb = $('[data-kpi="new"] b', pane); if (nb) nb.textContent = n; detail(sub[id], [], true, () => go("status")); };
   $("#sb-tb").addEventListener("keydown", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr && e.key === "Enter" && e.target === tr) open(tr.dataset.id); });
   $("#det-close")?.addEventListener("click", () => $("#det").close());
   $("#csv")?.addEventListener("click", () => exportCsv(shown.map((r) => sub[r.id]).filter(Boolean)));
