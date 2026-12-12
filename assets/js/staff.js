@@ -825,19 +825,34 @@ async function approvals(pane) {
       <p class="muted" style="margin:6px 0 0">Your feedback: ${esc(x.ce_comment || "")}</p>
       <details style="margin-top:10px"><summary>Paper, review and earlier feedback</summary><div class="split" style="margin-top:12px">${paper(x)}${reviewBlock(x)}</div></details></div>`).join("")}` : ""}
     <h2 style="font-size:1.3rem;margin-top:24px">Decided</h2>
-    ${decided.length ? decided.map((x) => { const changed = isAcc(x.recommended_outcome) !== isAcc(x.outcome); return `<div class="panel">${head(x)}
+    ${decided.length ? `<div class="table-wrap"><table class="data ce-decided"><thead><tr><th>Abstract</th><th>Reviewer</th><th>Status</th></tr></thead><tbody>
+      ${decided.map((x) => { const changed = isAcc(x.recommended_outcome) !== isAcc(x.outcome); return `<tr class="clickable" data-open="${x.decision_id}" tabindex="0" aria-expanded="false">
+        <td class="mono"><span class="ce-caret" aria-hidden="true"></span> ${esc(x.ref)}</td><td>${esc(x.reviewer || "—")}</td>
+        <td><span class="${isAcc(x.outcome) ? "badge-yes" : "badge-no"}">${esc(OUTCOME[x.outcome] || x.outcome)}</span><br><small class="muted">${x.state === "sent" ? "Sent to author" : "Not sent yet"}</small></td></tr>
+      <tr class="ce-detail" data-detail="${x.decision_id}" hidden><td colspan="3">${head(x)}
       <p style="margin:10px 0 0"><strong>Final: <span class="${isAcc(x.outcome) ? "badge-yes" : "badge-no"}">${esc(OUTCOME[x.outcome] || x.outcome)}</span></strong>
         <span class="muted"> · reviewer recommended ${esc(OUTCOME[x.recommended_outcome] || "—")}${changed ? " (changed)" : " (accepted)"}${x.ce_at ? ` · decided ${esc(fmtET(x.ce_at))}` : ""}</span></p>
       ${x.ce_comment ? `<p class="muted" style="margin:6px 0 0">Notes${x.ce_author_note ? " (shared with the author)" : ""}: ${esc(x.ce_comment)}</p>` : ""}
       ${x.decision_message ? `<div class="preview" style="padding:12px;font-size:.92rem;margin-top:8px">${esc(x.decision_message)}</div>` : ""}
       <p style="margin:8px 0 0">${x.state === "sent" ? `<span class="muted">1. Decision sent ${esc(fmtET(x.sent_at))}.</span>${noticeSteps(x)}`
         : canSend ? `<button class="btn btn-ghost btn-sm" data-send="${x.decision_id}">Send to the author</button>` : `<span class="muted">Waiting for an organizer to send it.</span>`}</p>
-      <details style="margin-top:10px"><summary>Paper and review</summary><div class="split" style="margin-top:12px">${paper(x)}${reviewBlock(x)}</div></details></div>`; }).join("")
+      <details style="margin-top:10px"><summary>Paper and review</summary><div class="split" style="margin-top:12px">${paper(x)}${reviewBlock(x)}</div></details></td></tr>`; }).join("")}
+      </tbody></table></div>`
       : `<div class="card empty">No decisions yet.</div>`}`;
 
   const byId = Object.fromEntries(list.map((x) => [x.decision_id, x]));
+  const toggleDecided = (r) => {
+    const open = r.getAttribute("aria-expanded") !== "true";
+    r.setAttribute("aria-expanded", String(open));
+    $(`[data-detail="${r.dataset.open}"]`, pane).hidden = !open;
+  };
+  pane.onkeydown = (e) => {
+    const r = e.target.closest?.("tr[data-open]");
+    if (r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggleDecided(r); }
+  };
   pane.onclick = guard(async (e) => {
-    const t = e.target.closest("[data-pdf],[data-att],[data-send],#ce-all,[data-act]"); if (!t) return;
+    const t = e.target.closest("[data-pdf],[data-att],[data-send],#ce-all,[data-act]");
+    if (!t) { const r = e.target.closest("tr[data-open]"); if (r) toggleDecided(r); return; }
     if (t.dataset.pdf) return pdfOf(byId[t.dataset.pdf].packet);
     if (t.dataset.att) return openAttachment(byId[t.dataset.att].packet.attachment_path);
     if (t.dataset.send) {

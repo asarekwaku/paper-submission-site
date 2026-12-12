@@ -491,3 +491,9 @@ tr.clickable:hover td { background: var(--blue-tint); }
 /* Staff: email preview */
 .em-prev { white-space: pre-wrap; font: inherit; font-size: .92rem; background: #f6f6f4; border: 1px solid var(--line, #e5e5e5); border-radius: 8px; padding: 12px 14px; margin: 0; }
 details.panel > summary { cursor: pointer; }
+
+/* Chief Editor: compact decided list, rows expand in place */
+table.ce-decided td:nth-child(2) { min-width: 0; }
+table.ce-decided tr.ce-detail > td { background: var(--panel); padding: 16px; }
+.ce-caret::before { content: "▸"; color: var(--muted); }
+tr[aria-expanded="true"] .ce-caret::before { content: "▾"; }
