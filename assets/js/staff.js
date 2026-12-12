@@ -371,7 +371,7 @@ function paperStatus(r) {
   return ["Awaiting a reviewer", ""];
 }
 
-let statusView = null;
+let statusView = null, statusFilter = "";
 async function status(pane) {
   const org = asOrg();
   const [all, subList] = await Promise.all([rpc("status_board"), org ? rpc("admin_submissions") : []]);
@@ -403,7 +403,7 @@ async function status(pane) {
       ? "Papers you're working on."
       : "Where every paper stands."}</p>
     <div class="kpis" role="group" aria-label="Filter papers by status">
-      ${[["", k.total, "Papers"], ...(org ? [["new", subList.filter((r) => isNew(r)).length, "New submissions"]] : []), ["none", k.none, "Awaiting a reviewer"], ["reviewing", k.reviewing, "Under review"], ["ce", k.ce, "With Chief Editor"],
+      ${[...(org ? [["new", subList.filter((r) => isNew(r)).length, "New submissions"]] : []), ["", k.total, "Papers"], ["none", k.none, "Awaiting a reviewer"], ["reviewing", k.reviewing, "Under review"], ["ce", k.ce, "With Chief Editor"],
         ["acc", k.acc, "Accepted", "color:var(--ok, #1a7f37)"], ["rej", k.rej, "Rejected", "color:var(--danger)"], ["sent", k.sent, "Sent to author"], ["pres", k.pres, "Presentation details sent"]]
         .map(([f, n, label, css]) => `<button type="button" class="kpi" data-kpi="${f}" aria-pressed="${f === ""}"><b${css ? ` style="${css}"` : ""}>${n}</b><span>${label}</span></button>`).join("")}
     </div>
@@ -469,10 +469,13 @@ async function status(pane) {
     const r = await rpc("ce_send_all"); toast(`${r.sent} decision(s) sent`); go("status");
   }));
   $$("[data-kpi]", pane).forEach((b) => b.addEventListener("click", () => {
+    // New papers usually aren't "mine" yet, so show them from all papers.
+    if (b.dataset.kpi === "new" && statusView === "mine") { statusView = "all"; statusFilter = "new"; return go("status"); }
     const f = $("#sb-f");
     f.value = b.dataset.kpi && f.value === b.dataset.kpi ? "" : b.dataset.kpi;
     draw();
   }));
+  if (statusFilter) { $("#sb-f").value = statusFilter; statusFilter = ""; }
   draw();
 }
 
