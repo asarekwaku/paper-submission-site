@@ -487,3 +487,7 @@ tr.clickable:hover td { background: var(--blue-tint); }
 @media (max-width: 700px) { .prose .tracks > li { grid-template-columns: 1fr; } .prose .tracks ul { grid-column: 1; columns: 1; } }
 .toolbar select { max-width: 230px; }
 .toolbar input[type=search], .toolbar input[type=text] { min-width: 200px; }
+
+/* Staff: email preview */
+.em-prev { white-space: pre-wrap; font: inherit; font-size: .92rem; background: #f6f6f4; border: 1px solid var(--line, #e5e5e5); border-radius: 8px; padding: 12px 14px; margin: 0; }
+details.panel > summary { cursor: pointer; }

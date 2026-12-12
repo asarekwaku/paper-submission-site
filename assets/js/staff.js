@@ -875,21 +875,22 @@ const ET_FIELDS = [["call_opens", "Call opens"], ["deadline", "Submissions close
   ["late_opens", "Late window opens"], ["late_closes", "Late window closes (exclusive)"], ["decisions_release_at", "Decision date shown to authors"], ["confirm_deadline", "Presenter confirmation closes (exclusive)"]];
 
 async function content(pane) {
-  const [{ data: st }, { data: blocks }, { data: spk }, { data: ses }, { data: ms }, { data: tr }] = await Promise.all([
+  const [{ data: st }, { data: blocks }, { data: spk }, { data: ses }, { data: ms }, { data: tr }, { data: em }] = await Promise.all([
     C.from("event_settings").select("*").single(), C.from("content_blocks").select("*").order("key"),
     C.from("speakers").select("*").order("sort"), C.from("sessions").select("*").order("day").order("sort"),
-    C.from("milestones").select("*").order("sort"), C.from("tracks").select("*").order("sort")]);
+    C.from("milestones").select("*").order("sort"), C.from("tracks").select("*").order("sort"),
+    C.from("email_templates").select("*").order("sort")]);
   pane.innerHTML = `<h1 style="font-size:1.9rem">Website content</h1>
     <p class="muted">Changes go live without a code deployment. Only records marked <strong>published</strong> appear on the public site.</p>
-    <div class="toolbar">${["Event & dates", "Page text", "Speakers", "Program", "Important dates", "Tracks", "Files"].map((l, i) => `<button class="btn btn-sm ${i ? "btn-ghost" : "btn-dark"}" data-sub="${i}">${l}</button>`).join("")}</div>
+    <div class="toolbar">${["Event & dates", "Page text", "Speakers", "Program", "Important dates", "Tracks", "Files", "Emails"].map((l, i) => `<button class="btn btn-sm ${i ? "btn-ghost" : "btn-dark"}" data-sub="${i}">${l}</button>`).join("")}</div>
     <div id="sub"></div>`;
   const subs = [
-    () => settingsForm(st), () => blocksForm(blocks),
+    () => settingsForm(st), () => blocksForm((blocks || []).filter((b) => USED_BLOCKS.includes(b.key))),
     () => crud("speakers", spk, [["name", "Name", "text"], ["role_label", "Role (e.g. Research keynote)", "text"], ["title", "Title", "text"], ["affiliation", "Affiliation", "text"], ["talk_title", "Talk title", "text"], ["bio", "Biography", "textarea"], ["photo_url", "Photo URL", "url"], ["photo_alt", "Photo alt text", "text"], ["sort", "Order", "number"], ["published", "Published", "check"]], { name: "New speaker", sort: 0, published: false }),
     () => crud("sessions", ses, [["day", "Day", "date"], ["start_time", "Start", "time"], ["end_time", "End", "time"], ["title", "Title", "text"], ["session_type", "Type", ["general", "registration", "ceremony", "keynote", "oral", "poster", "break"]], ["room", "Room", "text"], ["presenter", "Presenter(s)", "text"], ["notes", "Notes", "text"], ["sort", "Order", "number"], ["published", "Published", "check"]], { day: PUB.settings.day2, title: "New session", session_type: "general", sort: 0, published: false }),
-    () => crud("milestones", ms, [["label", "Milestone", "text"], ["date_text", "Date as displayed", "text"], ["sort", "Order", "number"], ["emphasis", "Highlight", "check"], ["published", "Published", "check"]], { label: "New milestone", date_text: "TBA", sort: 99, published: false }),
+    () => crud("milestones", ms, [["label", "Milestone", "text"], ["date_text", "Date as displayed", "text"], ["sort", "Order", "number"], ["emphasis", "Highlight", "check"], ["on_home", "Show on home page", "check"], ["published", "Published", "check"]], { label: "New milestone", date_text: "TBA", sort: 99, published: false }),
     () => crud("tracks", tr, [["id", "Number", "number"], ["name", "Name", "text"], ["summary", "Summary", "textarea"], ["topics", "Topic examples (sentences)", "textarea"], ["sort", "Order", "number"], ["active", "Active", "check"]], null),
-    () => filesForm(st),
+    () => filesForm(st), () => emailsForm(em || [], st),
   ];
   const show = (i) => { $$("[data-sub]", pane).forEach((b) => b.className = `btn btn-sm ${+b.dataset.sub === i ? "btn-dark" : "btn-ghost"}`); $("#sub").innerHTML = ""; subs[i](); };
   $$("[data-sub]", pane).forEach((b) => b.addEventListener("click", () => show(+b.dataset.sub)));
@@ -943,6 +944,8 @@ function settingsForm(st) {
   }));
 }
 
+// Page text blocks the public site shows (others are no longer used).
+const USED_BLOCKS = ["eligibility", "venue_info", "presenter_info"];
 function blocksForm(blocks) {
   const el = $("#sub");
   el.innerHTML = blocks.map((b) => `<form class="panel" data-key="${esc(b.key)}">
@@ -1010,6 +1013,43 @@ function filesForm(st) {
   }));
   $("#rm-topics")?.addEventListener("click", guard(async () => { await C.from("event_settings").update({ topics_pdf_url: null }).eq("id", 1); go("content"); }));
   $("#photo").addEventListener("change", guard(async (e) => { const f = e.target.files[0]; if (f) $("#photo-url").textContent = await up(f, "speakers"); }));
+}
+
+// Automatic emails. {placeholders} are filled in when each email is sent.
+const EMAIL_VARS = ["name", "title", "ref", "track", "conference", "short_name", "dates", "decision_date", "review_due", "due", "version", "now", "site", "built_in", "built_in_subject"];
+function emailsForm(rows, st) {
+  const el = $("#sub");
+  const day = (d, o = { month: "long", day: "numeric", year: "numeric" }) => (d ? new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { ...o, timeZone: "UTC" }) : "");
+  const sample = { name: "Jane Doe", title: "Sample abstract title", ref: "MATC27-0012", track: "Traffic Operations, Safety and Mobility",
+    conference: st.name, short_name: st.short_name, dates: `${day(st.day1).replace(/, \d{4}$/, "")}–${(st.day2 || "").slice(8).replace(/^0/, "")}, ${(st.day2 || "").slice(0, 4)}`,
+    decision_date: st.decisions_release_at ? new Date(st.decisions_release_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" }) : "the decision date",
+    review_due: day(st.review_due), due: "March 5, 2027 at 5:00 PM ET", version: "2", now: "March 1, 2027 at 3:15 PM ET", site: "https://matc2027.com",
+    built_in: "[automatic text for this email]", built_in_subject: "[automatic subject]" };
+  const fill = (t) => t.replace(/\{(\w+)\}/g, (m, k) => (k in sample ? sample[k] : m));
+  const edited = (r) => r.subject !== r.default_subject || r.body !== r.default_body;
+  el.innerHTML = `<p class="muted">Words in braces are filled in for each email: ${EMAIL_VARS.map((v) => `<code>{${v}}</code>`).join(" ")}. <code>{built_in}</code> is the automatic text.</p>
+    ${rows.map((r) => `<details class="panel" data-kind="${esc(r.kind)}"><summary><strong>${esc(r.label)}</strong> <span class="muted">· to ${esc(r.sent_to)}${edited(r) ? " · edited" : ""}</span></summary>
+      <div class="field" style="margin-top:12px"><label for="em-s-${esc(r.kind)}">Subject</label><input id="em-s-${esc(r.kind)}" type="text" value="${esc(r.subject)}"></div>
+      <div class="field"><label for="em-b-${esc(r.kind)}">Message</label><textarea id="em-b-${esc(r.kind)}" style="min-height:320px">${esc(r.body)}</textarea></div>
+      <div class="field"><span class="hint">Preview</span><pre class="em-prev"></pre></div>
+      <div class="toolbar"><button class="btn btn-primary btn-sm" data-act="save">Save</button><button class="btn-link" data-act="reset">Reset to original</button></div></details>`).join("")
+    || `<div class="card empty">Nothing here yet.</div>`}`;
+  $$("details[data-kind]", el).forEach((f) => {
+    const subj = $("input", f), body = $("textarea", f), prev = $(".em-prev", f);
+    const show = () => (prev.textContent = `Subject: ${fill(subj.value)}\n\n${fill(body.value)}`);
+    subj.addEventListener("input", show); body.addEventListener("input", show); show();
+    f.addEventListener("click", guard(async (e) => {
+      const b = e.target.closest("[data-act]"); if (!b) return; e.preventDefault();
+      const r = rows.find((x) => x.kind === f.dataset.kind);
+      if (b.dataset.act === "reset") { if (!confirm("Go back to the original text?")) return; subj.value = r.default_subject; body.value = r.default_body; show(); }
+      if (!subj.value.trim() || !body.value.trim()) throw new Error("Subject and message can't be empty.");
+      const { error } = await C.from("email_templates").update({ subject: subj.value, body: body.value, updated_at: new Date().toISOString() }).eq("kind", f.dataset.kind);
+      if (error) throw error;
+      Object.assign(r, { subject: subj.value, body: body.value });
+      $("summary .muted", f).textContent = `· to ${r.sent_to}${edited(r) ? " · edited" : ""}`;
+      toast("Saved");
+    }));
+  });
 }
 
 // ───────────── Team & pools (admin) ─────────────
