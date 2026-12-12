@@ -120,8 +120,7 @@ function home({ settings: s, tracks, milestones, content, sessions }) {
 
   <section class="block alt">
     <div class="wrap">
-      <div class="section-head"><h2>Research tracks</h2>
-        <p>Choose the closest primary track. Topic examples are illustrative: related research is welcome.</p></div>
+      <div class="section-head"><h2>Research tracks</h2></div>
       ${trackCards(tracks)}
       <p style="margin:28px 0 0"><a class="btn btn-ghost" href="${url("call.html#tracks")}">See the topics in each track</a></p>
     </div>
