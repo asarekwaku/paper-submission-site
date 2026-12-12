@@ -1014,7 +1014,6 @@ function filesForm(st) {
 }
 
 // Automatic emails. {placeholders} are filled in when each email is sent.
-const EMAIL_VARS = ["name", "title", "ref", "track", "conference", "short_name", "dates", "decision_date", "review_due", "due", "version", "now", "site", "built_in", "built_in_subject"];
 function emailsForm(rows, st) {
   const el = $("#sub");
   const day = (d, o = { month: "long", day: "numeric", year: "numeric" }) => (d ? new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { ...o, timeZone: "UTC" }) : "");
@@ -1022,11 +1021,20 @@ function emailsForm(rows, st) {
     conference: st.name, short_name: st.short_name, dates: `${day(st.day1).replace(/, \d{4}$/, "")}–${(st.day2 || "").slice(8).replace(/^0/, "")}, ${(st.day2 || "").slice(0, 4)}`,
     decision_date: st.decisions_release_at ? new Date(st.decisions_release_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" }) : "the decision date",
     review_due: day(st.review_due), due: "March 5, 2027 at 5:00 PM ET", version: "2", now: "March 1, 2027 at 3:15 PM ET", site: "https://matc2027.com",
+    decision: "Poster Presentation", feedback: "Reviewer feedback:\nClear problem statement and method.", confirm_by: "March 25, 2027 at 11:59 PM ET",
+    next_steps: "The date, time and room of your presentation will be sent in a separate notice.", registration: "", confirm_reminder: "",
+    slides_due: (() => { if (!st.day1) return ""; const d = new Date(st.day1 + "T12:00:00Z"); d.setUTCMonth(d.getUTCMonth() - 1); return day(d.toISOString().slice(0, 10)); })(),
+    pres_date: "Saturday, April 17, 2027", pres_time: "10:00 AM to 10:15 AM ET", room: "Room 1202", venue: [st.venue, st.venue_detail].filter(Boolean).join(", "),
+    session: "Traffic Safety I", zone: "B", poster_number: "14", recommendation: "ACCEPT (poster)", final_decision: "ACCEPT (poster)",
+    recommendation_note: "(your recommendation was accepted)", ce_decision: "Accept for Poster Presentation", ce_note: "Please expand the comments on the method.",
+    decision_message: "Congratulations! Your abstract MATC27-0012, \"Sample abstract title\", has been accepted for Poster Presentation.",
+    question: "Which data set did you use?", answer: "The 2024 state crash records.",
     built_in: "[automatic text for this email]", built_in_subject: "[automatic subject]" };
-  const fill = (t) => t.replace(/\{(\w+)\}/g, (m, k) => (k in sample ? sample[k] : m));
+  const fill = (t) => t.replace(/\{(\w+)\}/g, (m, k) => (k in sample ? sample[k] : m)).replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   const edited = (r) => r.subject !== r.default_subject || r.body !== r.default_body;
-  el.innerHTML = `<p class="muted">Words in braces are filled in for each email: ${EMAIL_VARS.map((v) => `<code>{${v}}</code>`).join(" ")}. <code>{built_in}</code> is the automatic text.</p>
+  el.innerHTML = `<p class="muted">Words in {braces} are filled in for each email. Empty ones are left out.</p>
     ${rows.map((r) => `<details class="panel" data-kind="${esc(r.kind)}"><summary><strong>${esc(r.label)}</strong> <span class="muted">· to ${esc(r.sent_to)}${edited(r) ? " · edited" : ""}</span></summary>
+      ${r.vars ? `<p class="hint" style="margin:10px 0 0">Fill-ins: ${r.vars.split(" ").map((v) => `<code>{${esc(v)}}</code>`).join(" ")}</p>` : ""}
       <div class="field" style="margin-top:12px"><label for="em-s-${esc(r.kind)}">Subject</label><input id="em-s-${esc(r.kind)}" type="text" value="${esc(r.subject)}"></div>
       <div class="field"><label for="em-b-${esc(r.kind)}">Message</label><textarea id="em-b-${esc(r.kind)}" style="min-height:320px">${esc(r.body)}</textarea></div>
       <div class="field"><span class="hint">Preview</span><pre class="em-prev"></pre></div>
