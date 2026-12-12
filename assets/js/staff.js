@@ -104,6 +104,7 @@ function viewAs() {
 }
 const asOrg = () => viewAs() === "organizer" && roles.has("admin") && ME.admin_ok;
 const TABS = [
+  ["new", "New submissions", asOrg],
   ["reviews", "Reviews", () => roles.has("reviewer") && viewAs() !== "chief_editor"],
   ["status", "Paper status", () => ["reviewer", "chief_editor"].some((r) => roles.has(r)) || asOrg()],
   ["authors", "Authors", asOrg],
@@ -130,7 +131,7 @@ function shell(main, s) {
   if (roles.has("admin") && !ME.admin_ok) toast("Admin tools need two-step verification. Sign in again to enable them.");
   const wanted = new URLSearchParams(location.search).get("tab");
   go(tabs.some(([k]) => k === wanted) ? wanted : tabs[0]?.[0]);
-  if (asOrg()) rpc("admin_submissions").then((r) => count("status", r.filter((x) => isNew(x)).length)).catch(() => {});
+  if (asOrg()) rpc("admin_submissions").then((r) => count("new", r.filter((x) => isNew(x)).length)).catch(() => {});
 }
 
 async function go(tab) {
@@ -142,7 +143,7 @@ async function go(tab) {
   const pane = $("#pane");
   pane.onclick = null;
   pane.innerHTML = `<p class="loading">Loading…</p>`;
-  ({ status, authors, reviews, assign, approvals, schedule, content, team })[tab]?.(pane).catch((e) => (pane.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`));
+  ({ new: newSubs, status, authors, reviews, assign, approvals, schedule, content, team })[tab]?.(pane).catch((e) => (pane.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`));
 }
 const count = (k, n) => { const el = $(`[data-count="${k}"]`); if (el) { el.hidden = !n; el.textContent = n; } };
 
@@ -231,6 +232,30 @@ function stage(r) {
   if (d === "awaiting_ce" || r.review_done) return "With Chief Editor";
   if (d === "changes_requested") return "Back with reviewer";
   return r.reviewer ? "Under review" : "Awaiting a reviewer";
+}
+
+// ───────────── New submissions (organizers): last 7 days, newest first ─────────────
+async function newSubs(pane) {
+  const rows = (await rpc("admin_submissions")).filter((r) => r.status === "submitted" && r.submitted_at && Date.now() - new Date(r.submitted_at) < 7 * 864e5).sort(newestFirst);
+  pane.innerHTML = `<h1 style="font-size:1.9rem">New submissions</h1>
+    <p class="muted">Sent in during the last 7 days. Click one to open it.</p>
+    <div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Submitted by</th><th>Submitted</th><th>Stage</th></tr></thead><tbody id="nw-tb"></tbody></table></div>
+    <dialog id="det"><div class="dlg-body" id="det-body"></div><div class="dlg-foot"><button class="btn btn-ghost" id="det-close">Close</button></div></dialog>`;
+  const draw = () => {
+    const s = seen();
+    count("new", rows.filter((r) => isNew(r, s)).length);
+    $("#nw-tb").innerHTML = rows.map((r) => `<tr class="clickable" data-id="${r.id}" tabindex="0">
+      <td class="mono">${esc(r.ref)}${isNew(r, s) ? ` <span class="chip chip-new">New</span>` : ""}</td>
+      <td>${esc(r.title)}</td>
+      <td><span class="chip ${trackClass(r.track_id)}"><span class="dot"></span>T${r.track_id}</span></td>
+      <td>${esc(r.owner_email || "—")}</td><td>${esc(fmtET(r.submitted_at))}</td><td>${esc(stage(r))}</td></tr>`).join("")
+      || `<tr><td colspan="6" class="empty">No new submissions in the last 7 days.</td></tr>`;
+  };
+  draw();
+  const open = (id) => { markSeen(id); draw(); detail(rows.find((r) => r.id === id), [], true, () => go("new")); };
+  $("#nw-tb").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr) open(tr.dataset.id); });
+  $("#nw-tb").addEventListener("keydown", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr && e.key === "Enter") open(tr.dataset.id); });
+  $("#det-close").addEventListener("click", () => $("#det").close());
 }
 
 // ───────────── Organizer exports (used on Paper status) ─────────────
@@ -353,7 +378,7 @@ async function status(pane) {
   const sub = Object.fromEntries(subList.map((r) => [r.id, r]));
   if (org) all.sort((a, b) => newestFirst(sub[a.id] || {}, sub[b.id] || {}));
   const queued = subList.filter((r) => r.review_state === "queue").length;
-  if (org) count("status", subList.filter((r) => isNew(r)).length);
+  if (org) count("new", subList.filter((r) => isNew(r)).length);
   const isMine = (r) => r.mine || r.mine_ce || (roles.has("chief_editor") && r.review_done && !r.ce_done && !r.mine);
   const mineRows = all.filter(isMine);
   if (!statusView) statusView = mineRows.length ? "mine" : "all";
@@ -427,7 +452,7 @@ async function status(pane) {
   };
   $$(".toolbar input, .toolbar select", pane).forEach((x) => x.addEventListener("input", draw));
   $$("[data-view]", pane).forEach((b) => b.addEventListener("click", () => { statusView = b.dataset.view; go("status"); }));
-  const open = (id) => { markSeen(id); draw(); const n = subList.filter((r) => isNew(r)).length; count("status", n); const nb = $('[data-kpi="new"] b', pane); if (nb) nb.textContent = n; detail(sub[id], [], true, () => go("status")); };
+  const open = (id) => { markSeen(id); draw(); const n = subList.filter((r) => isNew(r)).length; count("new", n); const nb = $('[data-kpi="new"] b', pane); if (nb) nb.textContent = n; detail(sub[id], [], true, () => go("status")); };
   $("#sb-tb").addEventListener("keydown", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr && e.key === "Enter" && e.target === tr) open(tr.dataset.id); });
   $("#det-close")?.addEventListener("click", () => $("#det").close());
   $("#csv")?.addEventListener("click", () => exportCsv(shown.map((r) => sub[r.id]).filter(Boolean)));
