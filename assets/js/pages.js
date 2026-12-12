@@ -78,6 +78,8 @@ function tracksGrid(tracks) {
     </li>`).join("")}</ol>`;
 }
 
+// The four dates shown on the home page; the Call page lists them all.
+const KEY_DATES = /^(Abstract deadline|Decisions released|Presenter confirmation|Conference$)/;
 function route(milestones) {
   return `<ol class="route">${milestones.map((m) => `
     <li class="${m.emphasis ? "em" : ""}"><span class="when">${esc(m.date_text)}</span><span class="what">${esc(m.label)}</span></li>`).join("")}</ol>`;
@@ -129,8 +131,8 @@ function home({ settings: s, tracks, milestones, content, sessions }) {
   <section class="band">
     <div class="wrap">
       <h2>Important dates and deadlines</h2>
-      ${route(milestones)}
-      <p class="note">All times are Eastern Time (America/New_York).</p>
+      ${route(milestones.filter((m) => KEY_DATES.test(m.label)))}
+      <p class="note">All times are Eastern Time (America/New_York). <a href="${url("call.html#dates")}">See all dates</a></p>
     </div>
   </section>
 

@@ -10,9 +10,9 @@ export const SETTINGS = {
   day1: "2027-04-16",
   day2: "2027-04-17",
   call_opens: "2026-12-07T05:00:00Z",
-  deadline: "2027-01-30T05:00:00Z",
+  deadline: "2027-01-21T05:00:00Z",
   late_enabled: false,
-  late_opens: "2027-01-30T05:00:00Z",
+  late_opens: "2027-01-21T05:00:00Z",
   late_closes: "2027-02-13T05:00:00Z",
   decisions_release_at: "2027-02-19T14:00:00Z",
   confirm_deadline: "2027-03-13T05:00:00Z",
@@ -41,7 +41,7 @@ export const TRACKS = [
 
 export const MILESTONES = [
   { label: "Call for abstracts opens", date_text: "Monday, December 7, 2026" },
-  { label: "Abstract deadline", date_text: "Friday, January 29, 2027, 11:59 p.m. ET", emphasis: true },
+  { label: "Abstract deadline", date_text: "Wednesday, January 20, 2027, 11:59 p.m. ET", emphasis: true },
   { label: "Review period", date_text: "February 1–12, 2027" },
   { label: "Decisions released and registration opens", date_text: "Friday, February 19, 2027", emphasis: true },
   { label: "Presenter confirmation and registration due", date_text: "Friday, March 12, 2027" },
