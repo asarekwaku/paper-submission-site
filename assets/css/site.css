@@ -236,6 +236,10 @@ section.block.alt { background: var(--panel); }
 .band .route .when { color: #fff; }
 .band .route .what { color: var(--on-dark); }
 .band .route li.em .what { color: #fff; }
+/* Home page: the four key dates are all highlighted, and dates stay on one line. */
+.band .route li::before { background: var(--gold); border-color: var(--gold); }
+.band .route .what { color: #fff; font-weight: 600; }
+@media (min-width: 561px) { .band .route li { grid-template-columns: 21em 1fr; } .band .route .when { white-space: nowrap; } }
 .band .note { color: var(--on-dark-muted); font-size: .9rem; margin: 20px 0 0; }
 
 .prose h2 { margin-top: 1.8em; }
