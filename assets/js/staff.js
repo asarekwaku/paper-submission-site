@@ -677,30 +677,31 @@ function slotForm(x) {
 }
 
 // ───────────── Assign papers (Chief Editors and organizers) ─────────────
-let assignAll = false;
+// Which list the Assign papers tiles show: open, assigned, all or reviewers.
+let assignView = "open";
 async function assign(pane) {
   const { papers, reviewers } = await rpc("assign_queue");
   const open = papers.filter((p) => !p.reviewer_id);
   count("assign", open.length);
-  const list = assignAll ? papers : open;
+  const list = assignView === "all" ? papers : assignView === "assigned" ? papers.filter((p) => p.reviewer_id) : open;
   const opts = (p) => `<option value="">Choose a reviewer…</option>${reviewers.map((u) => `<option value="${u.id}" ${u.id === p.reviewer_id ? "selected" : ""}>${esc(u.name)} (${u.open} open)</option>`).join("")}`;
   pane.innerHTML = `<h1 style="font-size:1.9rem">Assign papers</h1>
     <p class="muted">Pick a reviewer for each paper. You can reassign until the decision is sent.</p>
-    <div class="kpis"><div class="kpi"><b style="color:var(--danger)">${open.length}</b><span>Not assigned</span></div>
-      <div class="kpi"><b>${papers.length - open.length}</b><span>Assigned</span></div>
-      <div class="kpi"><b>${reviewers.length}</b><span>Reviewers</span></div></div>
-    <div class="toolbar"><button class="btn btn-sm ${assignAll ? "btn-ghost" : "btn-dark"}" data-v="open">Not assigned (${open.length})</button>
-      <button class="btn btn-sm ${assignAll ? "btn-dark" : "btn-ghost"}" data-v="all">All open papers (${papers.length})</button></div>
+    <div class="kpis">${[["open", open.length, "Not assigned", "color:var(--danger)"], ["assigned", papers.length - open.length, "Assigned"],
+      ["all", papers.length, "All papers"], ["reviewers", reviewers.length, "Reviewers"]]
+      .map(([k, n, l, css]) => `<button type="button" class="kpi" data-v="${k}" aria-pressed="${assignView === k}"><b${css ? ` style="${css}"` : ""}>${n}</b><span>${l}</span></button>`).join("")}</div>
     ${reviewers.length ? "" : `<div class="alert alert-warn">No reviewers yet. An organizer adds them under Team &amp; reviewer pools.</div>`}
-    <div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Current reviewer</th><th>Assign to</th></tr></thead><tbody>
+    ${assignView === "reviewers" ? `<div class="table-wrap"><table class="data"><thead><tr><th>Reviewer</th><th>Open papers</th></tr></thead><tbody>
+      ${[...reviewers].sort((a, b) => b.open - a.open).map((u) => `<tr><td>${esc(u.name)}</td><td>${u.open}</td></tr>`).join("")
+        || `<tr><td colspan="2" class="empty">No reviewers yet.</td></tr>`}</tbody></table></div>` : `<div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Current reviewer</th><th>Assign to</th></tr></thead><tbody>
     ${list.map((p) => `<tr><td class="mono">${esc(p.ref || "—")}</td><td>${esc(p.title || "")}</td>
       <td>${p.track_id ? `<span class="chip ${trackClass(p.track_id)}"><span class="dot"></span>T${p.track_id}</span>` : "—"}</td>
       <td>${p.reviewer ? `${esc(p.reviewer)}${p.due_date ? `<br><small class="muted">due ${esc(p.due_date)}</small>` : ""}` : `<span class="muted">Not assigned</span>`}</td>
       <td><div class="toolbar" style="margin:0;flex-wrap:nowrap"><select id="as-${p.id}" aria-label="Reviewer for ${esc(p.ref)}">${opts(p)}</select>
         <button class="btn btn-dark btn-sm" data-assign="${p.id}">${p.reviewer_id ? "Reassign" : "Assign"}</button></div></td></tr>`).join("")
-      || `<tr><td colspan="5" class="empty">${assignAll ? "No open papers." : "Every paper has a reviewer."}</td></tr>`}</tbody></table></div>`;
+      || `<tr><td colspan="5" class="empty">${assignView === "open" ? "Every paper has a reviewer." : "No papers here."}</td></tr>`}</tbody></table></div>`}`;
   pane.onclick = guard(async (e) => {
-    const v = e.target.closest("[data-v]"); if (v) { assignAll = v.dataset.v === "all"; return go("assign"); }
+    const v = e.target.closest("[data-v]"); if (v) { assignView = v.dataset.v; return go("assign"); }
     const b = e.target.closest("[data-assign]"); if (!b) return;
     const id = b.dataset.assign, rev = $(`#as-${id}`).value, p = papers.find((x) => x.id === id);
     if (!rev) return toast("Choose a reviewer", true);
