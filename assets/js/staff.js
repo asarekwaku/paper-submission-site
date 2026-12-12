@@ -827,7 +827,7 @@ async function approvals(pane) {
     <h2 style="font-size:1.3rem;margin-top:24px">Decided</h2>
     ${decided.length ? `<div class="table-wrap"><table class="data ce-decided"><thead><tr><th>Abstract</th><th>Reviewer</th><th>Status</th></tr></thead><tbody>
       ${decided.map((x) => { const changed = isAcc(x.recommended_outcome) !== isAcc(x.outcome); return `<tr class="clickable" data-open="${x.decision_id}" tabindex="0" aria-expanded="false">
-        <td class="mono"><span class="ce-caret" aria-hidden="true"></span> ${esc(x.ref)}</td><td>${esc(x.reviewer || "—")}</td>
+        <td><span class="mono"><span class="ce-caret" aria-hidden="true"></span> ${esc(x.ref)}</span><small class="ce-title muted" title="${esc(x.packet.title)}">${esc(x.packet.title)}</small></td><td>${esc(x.reviewer || "—")}</td>
         <td><span class="${isAcc(x.outcome) ? "badge-yes" : "badge-no"}">${esc(OUTCOME[x.outcome] || x.outcome)}</span><br><small class="muted">${x.state === "sent" ? "Sent to author" : "Not sent yet"}</small></td></tr>
       <tr class="ce-detail" data-detail="${x.decision_id}" hidden><td colspan="3">${head(x)}
       <p style="margin:10px 0 0"><strong>Final: <span class="${isAcc(x.outcome) ? "badge-yes" : "badge-no"}">${esc(OUTCOME[x.outcome] || x.outcome)}</span></strong>
