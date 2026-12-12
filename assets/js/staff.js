@@ -402,7 +402,7 @@ async function status(pane) {
     <p class="muted">${statusView === "mine"
       ? "Papers you're working on."
       : "Where every paper stands."}</p>
-    <div class="kpis ${org ? "kpis-9" : "kpis-8"}" role="group" aria-label="Filter papers by status">
+    <div class="kpis" role="group" aria-label="Filter papers by status">
       ${[["", k.total, "Papers"], ...(org ? [["new", subList.filter((r) => isNew(r)).length, "New submissions"]] : []), ["none", k.none, "Awaiting a reviewer"], ["reviewing", k.reviewing, "Under review"], ["ce", k.ce, "With Chief Editor"],
         ["acc", k.acc, "Accepted", "color:var(--ok, #1a7f37)"], ["rej", k.rej, "Rejected", "color:var(--danger)"], ["sent", k.sent, "Sent to author"], ["pres", k.pres, "Presentation details sent"]]
         .map(([f, n, label, css]) => `<button type="button" class="kpi" data-kpi="${f}" aria-pressed="${f === ""}"><b${css ? ` style="${css}"` : ""}>${n}</b><span>${label}</span></button>`).join("")}
