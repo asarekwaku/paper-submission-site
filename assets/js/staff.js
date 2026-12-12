@@ -734,15 +734,14 @@ async function approvals(pane) {
 
   pane.innerHTML = `<h1 style="font-size:1.9rem">Chief Editor decisions</h1>
     <p class="muted">Decide, or send feedback to the reviewer. Organizers send decisions to authors.</p>
-    <div class="kpis"><div class="kpi"><b>${waiting.length}</b><span>Waiting for your decision</span></div>
-      <div class="kpi"><b>${back.length}</b><span>Feedback with reviewer</span></div>
-      <div class="kpi"><b>${unreleased.length}</b><span>Decided, not sent yet</span></div>
-      <div class="kpi"><b>${decided.filter((x) => x.state === "sent").length}</b><span>Sent to authors</span></div></div>
+    <div class="kpis">${[["waiting", waiting.length, "Waiting for your decision"], ["back", back.length, "Feedback with reviewer"],
+      ["approved", unreleased.length, "Decided, not sent yet"], ["sent", decided.filter((x) => x.state === "sent").length, "Sent to authors"]]
+      .map(([k, n, l]) => `<button type="button" class="kpi" data-go="${k}" data-n="${n}" aria-pressed="false"><b>${n}</b><span>${l}</span></button>`).join("")}</div>
     <div class="toolbar">
       ${unreleased.length && canSend ? `<button class="btn btn-dark btn-sm" id="ce-all">Send all ${unreleased.length} decided to authors</button>` : ""}
 
 </div>
-    <h2 style="font-size:1.3rem;margin-top:24px">Waiting for your decision</h2>
+    <h2 id="ce-sec-waiting" style="font-size:1.3rem;margin-top:24px">Waiting for your decision</h2>
     ${waiting.length ? waiting.map((x) => `<div class="panel">${head(x)}
       <div class="split" style="margin-top:12px">${paper(x)}${reviewBlock(x)}</div>
       ${x.own_assignment ? `<div class="alert alert-warn">You are the assigned reviewer on this abstract, so another Chief Editor must decide it.</div>` : `
@@ -766,13 +765,13 @@ async function approvals(pane) {
             ${Object.entries(CE_DECISION).map(([k, l]) => `<option value="${k}" ${k === x.recommended_outcome ? "selected" : ""}>${l}</option>`).join("")}</select>
           <button class="btn btn-ghost" data-act="feedback">Send feedback to the reviewer</button></div></div></form>`}</div>`).join("")
       : `<div class="card empty">Nothing is waiting for your decision.</div>`}
-    ${back.length ? `<h2 style="font-size:1.3rem;margin-top:24px">Feedback with the reviewer</h2>${back.map((x) => `<div class="panel">${head(x)}
+    ${back.length ? `<h2 id="ce-sec-back" style="font-size:1.3rem;margin-top:24px">Feedback with the reviewer</h2>${back.map((x) => `<div class="panel">${head(x)}
       <p style="margin:8px 0 0">${x.ce_proposed_outcome ? `Your decision: <strong>${esc(CE_DECISION[x.ce_proposed_outcome] || x.ce_proposed_outcome)}</strong>. Waiting for the reviewer to accept it or revise the review.` : "Waiting for the reviewer to revise the review."}</p>
       <p class="muted" style="margin:6px 0 0">Your feedback: ${esc(x.ce_comment || "")}</p>
       <details style="margin-top:10px"><summary>Paper, review and earlier feedback</summary><div class="split" style="margin-top:12px">${paper(x)}${reviewBlock(x)}</div></details></div>`).join("")}` : ""}
-    <h2 style="font-size:1.3rem;margin-top:24px">Decided</h2>
+    <h2 id="ce-sec-decided" style="font-size:1.3rem;margin-top:24px">Decided <button type="button" class="btn btn-ghost btn-sm" id="ce-showall" hidden>Show all</button></h2>
     ${decided.length ? `<div class="table-wrap"><table class="data ce-decided"><thead><tr><th>Abstract</th><th>Reviewer</th><th>Status</th></tr></thead><tbody>
-      ${decided.map((x) => { const changed = isAcc(x.recommended_outcome) !== isAcc(x.outcome); return `<tr class="clickable" data-open="${x.decision_id}" tabindex="0" aria-expanded="false">
+      ${decided.map((x) => { const changed = isAcc(x.recommended_outcome) !== isAcc(x.outcome); return `<tr class="clickable" data-open="${x.decision_id}" data-st="${x.state}" tabindex="0" aria-expanded="false">
         <td><span class="mono"><span class="ce-caret" aria-hidden="true"></span> ${esc(x.ref)}</span><small class="ce-title muted" title="${esc(x.packet.title)}">${esc(x.packet.title)}</small></td><td>${esc(x.reviewer || "—")}</td>
         <td><span class="${isAcc(x.outcome) ? "badge-yes" : "badge-no"}">${esc(OUTCOME[x.outcome] || x.outcome)}</span><br><small class="muted">${x.state === "sent" ? "Sent to author" : "Not sent yet"}</small></td></tr>
       <tr class="ce-detail" data-detail="${x.decision_id}" hidden><td colspan="3">${head(x)}
@@ -792,13 +791,35 @@ async function approvals(pane) {
     r.setAttribute("aria-expanded", String(open));
     $(`[data-detail="${r.dataset.open}"]`, pane).hidden = !open;
   };
+  // Count tiles jump to their list; the two "decided" tiles also filter the table.
+  const filterDecided = (st) => {
+    $$("tr[data-open]", pane).forEach((r) => {
+      const show = !st || r.dataset.st === st;
+      r.hidden = !show;
+      if (!show) { r.setAttribute("aria-expanded", "false"); $(`[data-detail="${r.dataset.open}"]`, pane).hidden = true; }
+    });
+    $$("[data-go]", pane).forEach((b) => b.setAttribute("aria-pressed", String(!!st && b.dataset.go === st)));
+    const all = $("#ce-showall", pane); if (all) all.hidden = !st;
+  };
+  const goTo = (k, n) => {
+    if (!n) return toast("Nothing here right now");
+    const decidedTile = ["approved", "sent"].includes(k);
+    filterDecided(decidedTile ? k : null);
+    const rows = decidedTile ? $$(`tr[data-st="${k}"]`, pane) : [];
+    if (rows.length === 1 && rows[0].getAttribute("aria-expanded") !== "true") toggleDecided(rows[0]);
+    $(`#ce-sec-${decidedTile ? "decided" : k}`, pane)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   pane.onkeydown = (e) => {
     const r = e.target.closest?.("tr[data-open]");
     if (r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggleDecided(r); }
   };
   pane.onclick = guard(async (e) => {
     const t = e.target.closest("[data-pdf],[data-att],[data-send],#ce-all,[data-act]");
-    if (!t) { const r = e.target.closest("tr[data-open]"); if (r) toggleDecided(r); return; }
+    if (!t) {
+      const g = e.target.closest("[data-go]"); if (g) return goTo(g.dataset.go, +g.dataset.n);
+      if (e.target.closest("#ce-showall")) return filterDecided(null);
+      const r = e.target.closest("tr[data-open]"); if (r) toggleDecided(r); return;
+    }
     if (t.dataset.pdf) return pdfOf(byId[t.dataset.pdf].packet);
     if (t.dataset.att) return openAttachment(byId[t.dataset.att].packet.attachment_path);
     if (t.dataset.send) {
