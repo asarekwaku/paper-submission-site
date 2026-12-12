@@ -111,7 +111,6 @@ export function signIn(el, { heading = "Log in", intro = "", staff = false, subm
         <button class="btn btn-primary" style="width:100%">Verify and continue</button>
         <p style="margin:14px 0 0;text-align:center"><button type="button" class="btn-link" id="restart">Use a different email</button></p>
       </form>
-      ${submit ? "" : `<p class="muted" style="font-size:.88rem;margin-top:16px">Reviewers, Chief Editors and organizers open the staff workspace. Staff access only works for email addresses an administrator added to the team.</p>`}
     </div></section>`;
     el.querySelectorAll('input[name="login-as"]').forEach((r) => r.addEventListener("change", () => {
       const isStaff = r.value !== "student";
