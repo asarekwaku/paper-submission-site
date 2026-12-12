@@ -626,17 +626,25 @@ function noticeSteps(x) {
   return `<br><span class="muted">2. Presentation details (oral or poster, date, time, venue), sent by the organizer: ${x.schedule_sent_at ? `sent ${esc(fmtET(x.schedule_sent_at))}` : "not sent yet"}.</span>
     ${x.response === "confirmed" ? `<br><span class="badge-yes">Presenter confirmed</span>` : ""}`;
 }
+// Times in 15-minute steps, 7:00 AM to 8:00 PM, as a dropdown.
+const TIMES = Array.from({ length: 53 }, (_, i) => { const m = 420 + i * 15; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; });
+const ampm = (t) => { const [h, m] = t.split(":").map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+const timeSelect = (key, id, cur) => {
+  const v = hhmm(cur), opts = v && !TIMES.includes(v) ? [v, ...TIMES] : TIMES;
+  return `<select id="slot-${key}-${id}"><option value="">—</option>${opts.map((t) => `<option value="${t}" ${t === v ? "selected" : ""}>${ampm(t)}</option>`).join("")}</select>`;
+};
+
 function slotForm(x) {
   const id = x.decision_id, days = [PUB.settings.day1, PUB.settings.day2];
   return `<div class="toolbar" style="margin-top:8px;align-items:end">
     <label>Day <select id="slot-day-${id}"><option value="">Choose…</option>${days.map((d) => `<option value="${d}" ${x.pres_day === d ? "selected" : ""}>${esc(fmtDay(d))}</option>`).join("")}</select></label>
-    <label>Start <input type="time" id="slot-start-${id}" value="${hhmm(x.pres_start)}"></label>
-    <label>End <input type="time" id="slot-end-${id}" value="${hhmm(x.pres_end)}"></label>
-    <label>Venue / room <input type="text" id="slot-room-${id}" value="${esc(x.pres_room || "")}" placeholder="e.g. Zupnik Hall 1202" style="max-width:200px"></label>
+    <label>Start ${timeSelect("start", id, x.pres_start)}</label>
+    <label>End ${timeSelect("end", id, x.pres_end)}</label>
+    <label>Venue / room <input type="text" list="sc-rooms" id="slot-room-${id}" value="${esc(x.pres_room || "")}" placeholder="Pick or type" style="max-width:200px"></label>
     ${x.outcome === "accepted_poster"
-      ? `<label>Zone <input type="text" id="slot-zone-${id}" value="${esc(x.pres_zone || "")}" placeholder="e.g. B" style="max-width:90px"></label>
+      ? `<label>Zone <input type="text" list="sc-zones" id="slot-zone-${id}" value="${esc(x.pres_zone || "")}" placeholder="e.g. B" style="max-width:90px"></label>
     <label>Poster number <input type="text" id="slot-pno-${id}" value="${esc(x.poster_number || "")}" placeholder="e.g. 14" style="max-width:90px"></label>`
-      : `<label>Session <input type="text" id="slot-session-${id}" value="${esc(x.pres_session || "")}" placeholder="e.g. Session 2B: Traffic Safety" style="max-width:240px"></label>`}
+      : `<label>Session <input type="text" list="sc-sessions" id="slot-session-${id}" value="${esc(x.pres_session || "")}" placeholder="Pick or type" style="max-width:240px"></label>`}
     <button class="btn btn-ghost btn-sm" data-slot="${id}">Save</button></div>`;
 }
 
@@ -682,18 +690,26 @@ async function schedule(pane) {
   const ready = list.filter((x) => x.pres_day && !x.schedule_sent_at);
   pane.innerHTML = `<h1 style="font-size:1.9rem">Presentation schedule</h1>
     <p class="muted">Accepted papers. Set the day, time and venue, then send the details.</p>
-    <div class="kpis"><div class="kpi"><b>${list.length}</b><span>Accepted</span></div>
-      <div class="kpi"><b>${list.filter((x) => !x.pres_day).length}</b><span>No slot yet</span></div>
-      <div class="kpi"><b>${ready.length}</b><span>Set, not sent</span></div>
-      <div class="kpi"><b>${list.filter((x) => x.schedule_sent_at).length}</b><span>Sent</span></div></div>
+    <div class="kpis">${[["", list.length, "Accepted"], ["none", list.filter((x) => !x.pres_day).length, "No slot yet"],
+      ["ready", ready.length, "Set, not sent"], ["sent", list.filter((x) => x.schedule_sent_at).length, "Sent"]]
+      .map(([k, n, l]) => `<button type="button" class="kpi" data-sf="${k}" data-n="${n}" aria-pressed="${!k}"><b>${n}</b><span>${l}</span></button>`).join("")}</div>
+    ${[["sc-rooms", "pres_room"], ["sc-sessions", "pres_session"], ["sc-zones", "pres_zone"]].map(([dl, f]) =>
+      `<datalist id="${dl}">${[...new Set(list.map((x) => x[f]).filter(Boolean))].sort().map((v) => `<option value="${esc(v)}">`).join("")}</datalist>`).join("")}
     <div class="toolbar">${ready.length ? `<button class="btn btn-dark btn-sm" id="sc-send">Send presentation details (${ready.length})</button>` : ""}</div>
-    ${list.length ? list.map((x) => `<div class="panel">
+    ${list.length ? list.map((x) => `<div class="panel" data-sfs="${x.schedule_sent_at ? "sent" : x.pres_day ? "ready" : "none"}">
       <span class="eyebrow">${esc(x.ref)} · ${esc(OUTCOME[x.outcome] || x.outcome)}</span><h3 style="margin:0">${esc(x.title || "")}</h3>
       <p class="muted" style="margin:6px 0 0">Presenting: ${esc(x.presenters || "—")}${x.response === "confirmed" ? ` · <span class="badge-yes">Presenter confirmed</span>` : ""}</p>
       <p class="muted" style="margin:6px 0 0">${x.schedule_sent_at ? `Presentation details sent ${esc(fmtET(x.schedule_sent_at))}.` : x.pres_day ? "Details set, not sent yet." : "No details yet."}</p>
       ${slotForm(x)}</div>`).join("")
       : `<div class="card empty">No accepted papers have been released yet.</div>`}`;
   pane.onclick = guard(async (e) => {
+    const f = e.target.closest("[data-sf]");
+    if (f) {
+      if (!+f.dataset.n) return toast("Nothing here right now");
+      $$("[data-sf]", pane).forEach((b) => b.setAttribute("aria-pressed", String(b === f)));
+      $$("[data-sfs]", pane).forEach((p) => { p.hidden = !!f.dataset.sf && p.dataset.sfs !== f.dataset.sf; });
+      return;
+    }
     const t = e.target.closest("#sc-send,[data-slot]"); if (!t) return;
     e.preventDefault();
     if (t.id === "sc-send") {
