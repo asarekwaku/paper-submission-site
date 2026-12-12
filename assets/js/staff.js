@@ -132,6 +132,7 @@ function shell(main, s) {
   if (roles.has("admin") && !ME.admin_ok) toast("Admin tools need two-step verification. Sign in again to enable them.");
   const wanted = new URLSearchParams(location.search).get("tab");
   go(tabs.some(([k]) => k === wanted) ? wanted : tabs[0]?.[0]);
+  if (asOrg()) rpc("admin_submissions").then((r) => count("submissions", r.filter((x) => isNew(x)).length)).catch(() => {});
 }
 
 async function go(tab) {
@@ -216,6 +217,24 @@ async function authors(pane) {
   });
 }
 
+// New submissions: sent in during the last 3 days and not yet opened by this organizer.
+const seenKey = () => `mastc-seen-${UID}`;
+const seen = () => new Set(JSON.parse(localStorage.getItem(seenKey()) || "[]"));
+const markSeen = (id) => localStorage.setItem(seenKey(), JSON.stringify([...seen().add(id)]));
+const isNew = (r, s = seen()) => r.status === "submitted" && !r.decision && r.submitted_at && Date.now() - new Date(r.submitted_at) < 3 * 864e5 && !s.has(r.id);
+const newestFirst = (a, b) => (b.submitted_at || "").localeCompare(a.submitted_at || "");
+// Where a submission is now, from the admin_submissions row.
+function stage(r) {
+  if (r.status === "draft") return "Draft";
+  if (r.status === "withdrawn") return "Withdrawn";
+  const d = r.decision?.state;
+  if (d === "sent") return "Sent to author";
+  if (d === "approved") return "Decided, not sent";
+  if (d === "awaiting_ce" || r.review_done) return "With Chief Editor";
+  if (d === "changes_requested") return "Back with reviewer";
+  return r.reviewer ? "Under review" : "Awaiting a reviewer";
+}
+
 // ───────────── Submissions (admin / track chair) ─────────────
 async function submissions(pane) {
   const [rows, staffData] = await Promise.all([rpc("admin_submissions"), rpc("admin_staff").catch(() => ({ users: [] }))]);
@@ -225,18 +244,19 @@ async function submissions(pane) {
     total: rows.filter((r) => r.status !== "withdrawn").length,
     late: rows.filter((r) => r.window === "late" && r.status !== "withdrawn").length,
     flagged: rows.filter((r) => r.screening?.outcome === "flagged" && r.status !== "withdrawn").length,
-    unscreened: rows.filter((r) => r.status === "submitted" && !r.screening?.outcome).length,
+    fresh: rows.filter((r) => isNew(r)).length,
     clar: rows.filter((r) => r.clarification && !r.clarification.responded_at).length,
     withdrawn: rows.filter((r) => r.status === "withdrawn").length,
   };
   const queued = rows.filter((r) => r.review_state === "queue").length;
-  count("submissions", k.unscreened);
+  rows.sort(newestFirst);
+  count("submissions", k.fresh);
   pane.innerHTML = `<h1 style="font-size:1.9rem">Submissions</h1>
     <p class="muted">Everything authors sent in. Open one to read or screen it.</p>
     <div class="kpis">
       <div class="kpi"><b>${k.total}</b><span>Active submissions</span></div>
       <div class="kpi"><b>${k.late}</b><span>Late window</span></div>
-      <div class="kpi"><b>${k.unscreened}</b><span>Not screened yet</span></div>
+      <div class="kpi"><b>${k.fresh}</b><span>New</span></div>
       <div class="kpi"><b style="color:var(--danger)">${k.flagged}</b><span>Flagged in screening</span></div>
       <div class="kpi"><b>${k.clar}</b><span>Clarifications open</span></div>
       <div class="kpi"><b>${k.withdrawn}</b><span>Withdrawn</span></div>
@@ -244,11 +264,11 @@ async function submissions(pane) {
     <div class="toolbar">
       <input type="search" id="q" placeholder="Search ID, title or author email" aria-label="Search by submission ID, title or author email">
       <select id="f-track" aria-label="Track"><option value="">All tracks</option>${PUB.tracks.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join("")}</select>
-      <select id="f-show" aria-label="Show"><option value="">All active</option><option value="unscreened">Not screened yet</option><option value="flagged">Flagged</option><option value="clar">Clarification open</option><option value="late">Late window</option><option value="withdrawn">Withdrawn</option></select>
+      <select id="f-show" aria-label="Show"><option value="">All active</option><option value="new">New</option><option value="flagged">Flagged</option><option value="clar">Clarification open</option><option value="late">Late window</option><option value="withdrawn">Withdrawn</option></select>
       ${isAdmin ? `<span style="flex:1"></span><button class="btn btn-ghost btn-sm" id="zip">Download PDFs (ZIP)</button><button class="btn btn-ghost btn-sm" id="csv">Export CSV</button>
         ${queued ? `<button class="btn btn-dark btn-sm" id="route">Route queued abstracts (${queued})</button>` : ""}` : ""}
     </div>
-    <div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Submitted by</th><th>Submitted</th><th>Version</th><th>Screening</th></tr></thead><tbody id="tb"></tbody></table></div>
+    <div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Submitted by</th><th>Submitted</th><th>Version</th><th>Stage</th></tr></thead><tbody id="tb"></tbody></table></div>
     <p class="muted" id="n" style="font-size:.88rem"></p>
     <dialog id="det"><div class="dlg-body" id="det-body"></div><div class="dlg-foot"><button class="btn btn-ghost" id="det-close">Close</button></div></dialog>`;
 
@@ -256,7 +276,7 @@ async function submissions(pane) {
     const q = $("#q").value.trim().toLowerCase(), t = $("#f-track").value, sh = $("#f-show").value;
     const show = {
       "": (r) => r.status !== "withdrawn",
-      unscreened: (r) => r.status === "submitted" && !r.screening?.outcome,
+      new: (r) => isNew(r),
       flagged: (r) => r.status !== "withdrawn" && r.screening?.outcome === "flagged",
       clar: (r) => r.clarification && !r.clarification.responded_at,
       late: (r) => r.status !== "withdrawn" && r.window === "late",
@@ -266,21 +286,21 @@ async function submissions(pane) {
       && (!t || String(r.track_id) === t) && show(r));
   };
   const draw = () => {
-    const list = filtered();
+    const list = filtered(), s = seen();
     $("#tb").innerHTML = list.map((r) => `<tr class="clickable" data-id="${r.id}" tabindex="0">
-      <td class="mono">${esc(r.ref)}${r.window === "late" ? ` <span class="chip">late</span>` : ""}</td>
-      <td>${esc(r.title)}${r.clarification && !r.clarification.responded_at ? ` <span class="chip">clarification</span>` : ""}${r.status === "withdrawn" ? ` <span class="chip">withdrawn</span>` : ""}</td>
+      <td class="mono">${esc(r.ref || "—")}${isNew(r, s) ? ` <span class="chip chip-new">New</span>` : ""}${r.window === "late" ? ` <span class="chip">late</span>` : ""}</td>
+      <td>${esc(r.title)}${r.clarification && !r.clarification.responded_at ? ` <span class="chip">clarification</span>` : ""}${r.screening?.outcome === "flagged" ? ` <span class="chip">flagged</span>` : ""}</td>
       <td><span class="chip ${trackClass(r.track_id)}"><span class="dot"></span>T${r.track_id}</span></td>
       <td>${esc(r.owner_email || "—")}</td>
       <td>${r.submitted_at ? esc(fmtET(r.submitted_at)) : "—"}</td>
       <td>${r.version ? `v${r.version}` : "—"}</td>
-      <td>${r.screening?.outcome === "flagged" ? `<span class="badge-no">Flagged</span>` : r.screening?.outcome === "clear" ? `<span class="badge-yes">Clear</span>` : `<span class="muted">Not screened</span>`}</td></tr>`).join("")
+      <td>${esc(stage(r))}</td></tr>`).join("")
       || `<tr><td colspan="7" class="empty">No submissions match.</td></tr>`;
     $("#n").textContent = `${list.length} of ${rows.length} shown`;
   };
   $$(".toolbar input, .toolbar select", pane).forEach((x) => x.addEventListener("input", draw));
   draw();
-  const open = (id) => detail(rows.find((r) => r.id === id), reviewers, isAdmin, () => go("submissions"));
+  const open = (id) => { markSeen(id); draw(); count("submissions", rows.filter((r) => isNew(r)).length); detail(rows.find((r) => r.id === id), reviewers, isAdmin, () => go("submissions")); };
   $("#tb").addEventListener("click", (e) => {
     const tr = e.target.closest("tr[data-id]"); if (tr) open(tr.dataset.id);
   });

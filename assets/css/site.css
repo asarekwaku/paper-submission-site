@@ -217,6 +217,7 @@ section.block.alt { background: var(--panel); }
 .prose .tracks, .prose .route { padding-left: 0; }
 
 .chip { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 500; padding: 2px 9px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--ink-2); white-space: nowrap; }
+.chip-new { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
 .chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--muted)); }
 
 /* ── Dates: timeline with circle markers ── */
