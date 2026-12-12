@@ -1093,7 +1093,11 @@ function emailsForm(rows, st) {
     built_in: "[automatic text for this email]", built_in_subject: "[automatic subject]" };
   const fill = (t) => t.replace(/\{(\w+)\}/g, (m, k) => (k in sample ? sample[k] : m)).replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   const edited = (r) => r.subject !== r.default_subject || r.body !== r.default_body;
-  el.innerHTML = `<p class="muted">Words in {braces} are filled in for each email. Empty ones are left out.</p>
+  const fb = st.decision_feedback !== false;
+  const setFb = (on) => (sample.feedback = on ? "Reviewer feedback:\nClear problem statement and method." : "");
+  setFb(fb);
+  el.innerHTML = `<label class="check panel" style="display:flex;gap:8px"><input type="checkbox" id="em-fb" ${fb ? "checked" : ""}> Include reviewer feedback in decision emails to authors</label>
+    <p class="muted">Words in {braces} are filled in for each email. Empty ones are left out.</p>
     ${rows.map((r) => `<details class="panel" data-kind="${esc(r.kind)}"><summary><strong>${esc(r.label)}</strong> <span class="muted">· to ${esc(r.sent_to)}${edited(r) ? " · edited" : ""}</span></summary>
       ${r.vars ? `<p class="hint" style="margin:10px 0 0">Fill-ins: ${r.vars.split(" ").map((v) => `<code>{${esc(v)}}</code>`).join(" ")}</p>` : ""}
       <div class="field" style="margin-top:12px"><label for="em-s-${esc(r.kind)}">Subject</label><input id="em-s-${esc(r.kind)}" type="text" value="${esc(r.subject)}"></div>
@@ -1104,7 +1108,7 @@ function emailsForm(rows, st) {
   $$("details[data-kind]", el).forEach((f) => {
     const subj = $("input", f), body = $("textarea", f), prev = $(".em-prev", f);
     const show = () => (prev.textContent = `Subject: ${fill(subj.value)}\n\n${fill(body.value)}`);
-    subj.addEventListener("input", show); body.addEventListener("input", show); show();
+    subj.addEventListener("input", show); body.addEventListener("input", show); show(); f._show = show;
     f.addEventListener("click", guard(async (e) => {
       const b = e.target.closest("[data-act]"); if (!b) return; e.preventDefault();
       const r = rows.find((x) => x.kind === f.dataset.kind);
@@ -1117,6 +1121,13 @@ function emailsForm(rows, st) {
       toast("Saved");
     }));
   });
+  $("#em-fb").addEventListener("change", guard(async (e) => {
+    const on = e.target.checked;
+    const { error } = await C.from("event_settings").update({ decision_feedback: on, updated_at: new Date().toISOString() }).eq("id", 1);
+    if (error) { e.target.checked = !on; throw error; }
+    st.decision_feedback = on; setFb(on); $$("details[data-kind]", el).forEach((f) => f._show?.());
+    toast(on ? "Reviewer feedback will be included" : "Reviewer feedback will be left out");
+  }));
 }
 
 // ───────────── Team & pools (admin) ─────────────
