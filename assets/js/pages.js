@@ -54,7 +54,6 @@ function deadlineBox(s, { lim = 300, intro = true } = {}) {
     <p class="label">${w.kind === "late" ? "Late-breaking abstracts are due" : "Abstracts are due"}</p>
     <p class="big">${esc(fmtCutoff(closes, { time: false }))}</p>
     <p class="countdown">${w.open ? "by 11:59 p.m. Eastern, " + esc(countdown(w.closes).toLowerCase()) : w.kind === "before" ? "The call opens " + esc(fmtET(s.call_opens, { time: false })) : "Submissions are closed"}</p>
-    ${intro ? `<p>Undergraduate, master's and doctoral students are invited to submit an abstract of up to ${lim} words.</p>` : ""}
     <div class="actions">
       ${w.open ? `<a class="btn btn-primary" href="${url("portal/edit.html")}">New submission</a>` : `<a class="btn btn-primary" aria-disabled="true" role="link">New submission</a>`}
       <a class="btn" href="${url("portal/index.html")}">My submissions</a>
