@@ -510,21 +510,19 @@ async function reviews(pane) {
   openAssignment = null;
   const today = new Date().toISOString().slice(0, 10);
   let mode = todo.length ? "todo" : "all";
+  // Count tiles double as filters for the table below.
+  const MODES = { all: ["Assigned to you", () => true], todo: ["To review", isTodo],
+    ce: ["With Chief Editor", (a) => st(a) === "awaiting_ce"], decided: ["Decided", (a) => ["approved", "sent"].includes(st(a))] };
   pane.innerHTML = `<h1 style="font-size:1.9rem">Reviews</h1>
     <p class="muted">Papers assigned to you. Open one to review.</p>
-    <div class="kpis"><div class="kpi"><b>${list.length}</b><span>Assigned to you</span></div>
-      <div class="kpi"><b>${todo.length}</b><span>To review</span></div>
-      <div class="kpi"><b>${list.filter((a) => st(a) === "awaiting_ce").length}</b><span>With Chief Editor</span></div>
-      <div class="kpi"><b>${list.filter((a) => ["approved", "sent"].includes(st(a))).length}</b><span>Decided</span></div></div>
-    ${list.length ? `<div class="toolbar" aria-label="Show">
-        <button class="btn btn-sm" data-mode="todo">To review (${todo.length})</button>
-        <button class="btn btn-sm" data-mode="all">All assigned (${list.length})</button></div>
-      <div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Due</th><th>Status</th><th></th></tr></thead><tbody id="ap"></tbody></table></div>`
+    <div class="kpis">${Object.entries(MODES).map(([k, [l, f]]) =>
+      `<button type="button" class="kpi" data-mode="${k}" aria-pressed="false"><b>${list.filter(f).length}</b><span>${l}</span></button>`).join("")}</div>
+    ${list.length ? `<div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Due</th><th>Status</th><th></th></tr></thead><tbody id="ap"></tbody></table></div>`
       : `<div class="card empty">No papers assigned yet. You'll get an email when one is.</div>`}`;
   if (!list.length) return;
   const draw = () => {
-    $$("[data-mode]", pane).forEach((b) => (b.className = `btn btn-sm ${b.dataset.mode === mode ? "btn-dark" : "btn-ghost"}`));
-    const rows = mode === "todo" ? todo : list;
+    $$("[data-mode]", pane).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+    const rows = list.filter(MODES[mode][1]);
     $("#ap").innerHTML = rows.map((a) => {
       const [label, cls] = myStatus(a), late = isTodo(a) && a.due_date && a.due_date < today;
       return `<tr class="clickable" data-a="${a.assignment_id}" tabindex="0">
@@ -533,7 +531,7 @@ async function reviews(pane) {
         <td>${esc(a.due_date || "—")}${late ? ` <span class="badge-no">overdue</span>` : ""}</td>
         <td><span class="${cls}">${esc(label)}</span></td>
         <td><button class="btn btn-sm ${isTodo(a) ? "btn-primary" : "btn-ghost"}" data-a="${a.assignment_id}">${isTodo(a) ? (st(a) ? "Continue" : "Start review") : "Open"}</button></td></tr>`;
-    }).join("") || `<tr><td colspan="6" class="empty">Nothing left to review. Switch to "All assigned" to see your finished reviews.</td></tr>`;
+    }).join("") || `<tr><td colspan="6" class="empty">${mode === "todo" ? "Nothing left to review." : "No papers here."}</td></tr>`;
   };
   $$("[data-mode]", pane).forEach((b) => b.addEventListener("click", () => { mode = b.dataset.mode; draw(); }));
   const open = (id) => { openAssignment = id; reviewPaper(pane, list.find((a) => a.assignment_id === id)); };
