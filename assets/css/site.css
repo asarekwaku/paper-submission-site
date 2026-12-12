@@ -356,6 +356,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--focus); outline:
 @media (max-width: 700px) { .row, .row-3 { grid-template-columns: 1fr; } }
 .author-row { padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 10px; background: var(--panel); }
 .author-row .num { font-size: .82rem; color: var(--muted); font-weight: 500; }
+.author-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+.author-num { margin: 0; font-weight: 600; font-size: .98rem; }
+.author-fields { display: grid; gap: 12px; max-width: 460px; }
+.score-total { font-size: .92rem; margin: 6px 0 0; }
 .wordcount { font-size: .86rem; font-weight: 500; display: flex; justify-content: space-between; margin-top: 6px; color: var(--muted); }
 .wordcount.over { color: var(--danger); font-weight: 600; }
 .wordbar { height: 3px; background: var(--line); margin-top: 6px; overflow: hidden; }

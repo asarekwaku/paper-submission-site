@@ -141,7 +141,7 @@ async function edit({ settings, tracks }, s) {
         <div class="wordcount" id="wc" aria-live="polite"><span></span><span></span></div><div class="wordbar"><span></span></div>
         <span class="error-text" id="abstract-err"></span></div>
       <div class="field"><label for="attachment">Supporting PDF <span class="muted" style="font-weight:400">(optional, max 10 MB)</span></label>
-        <span class="hint">You may attach a PDF copy, for example with a figure. The text entered above is the official version that reviewers score.</span>
+        <span class="hint">You may attach a PDF copy, for example with a figure. The text entered above is the official version.</span>
         <input id="attachment" type="file" accept="application/pdf">
         <div id="attachment-info" class="muted" style="font-size:.9rem;margin-top:6px"></div></div>
     </section>
@@ -178,14 +178,16 @@ async function edit({ settings, tracks }, s) {
   const authorsEl = $("#authors");
   const MAX_AUTHORS = 3, MAX_PRESENTERS = 2;
   let corresponding = Number.isInteger(d.corresponding) ? d.corresponding : 0;
+  const ORDINAL = ["First", "Second", "Third"];
   const authorRow = (a = {}, i) => `<div class="author-row" data-i="${i}">
-    <div class="row-3">
-      <div class="field" style="margin:0"><label>Author ${i + 1} first name <span class="req">*</span></label><input type="text" data-k="first_name" value="${esc(a.first_name || (!a.surname && a.name) || "")}"></div>
-      <div class="field" style="margin:0"><label>Surname <span class="req">*</span></label><input type="text" data-k="surname" value="${esc(a.surname || "")}"></div>
-      <div class="field" style="margin:0"><label>Email${i === corresponding ? ` <span class="req">*</span>` : ""}</label><input type="email" data-k="email" value="${esc(a.email || "")}"></div>
+    <div class="author-head"><p class="author-num">${ORDINAL[i] || `Author ${i + 1}`} author</p>
       <div class="row-actions">
         <button type="button" class="btn btn-ghost btn-icon" data-act="up" aria-label="Move author ${i + 1} up" ${i === 0 ? "disabled" : ""}>↑</button>
-        <button type="button" class="btn btn-ghost btn-icon" data-act="rm" aria-label="Remove author ${i + 1}">✕</button></div>
+        <button type="button" class="btn btn-ghost btn-icon" data-act="rm" aria-label="Remove author ${i + 1}">✕</button></div></div>
+    <div class="author-fields">
+      <div class="field" style="margin:0"><label for="a${i}-first">First name <span class="req">*</span></label><input id="a${i}-first" type="text" data-k="first_name" value="${esc(a.first_name || (!a.surname && a.name) || "")}"></div>
+      <div class="field" style="margin:0"><label for="a${i}-last">Last name <span class="req">*</span></label><input id="a${i}-last" type="text" data-k="surname" value="${esc(a.surname || "")}"></div>
+      <div class="field" style="margin:0"><label for="a${i}-email">Email${i === corresponding ? ` <span class="req">*</span>` : ""}</label><input id="a${i}-email" type="email" data-k="email" value="${esc(a.email || "")}"></div>
     </div>
     <div class="toolbar" style="margin:10px 0 0;gap:18px">
       <label>Role <select data-k="role" aria-label="Author ${i + 1} role">
@@ -278,7 +280,7 @@ async function edit({ settings, tracks }, s) {
     const okEmail = (x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x || "");
     if (!v.authors.length) e.authors = "Add at least one author.";
     v.authors.forEach((a, i) => {
-      if (!a.first_name || !a.surname) e.authors = `Author ${i + 1} needs a first name and a surname.`;
+      if (!a.first_name || !a.surname) e.authors = `Author ${i + 1} needs a first name and a last name.`;
       else if (a.email && !okEmail(a.email)) e.authors = `Author ${i + 1} has an invalid email.`;
     });
     const nPres = v.authors.filter((a) => a.presenter).length;

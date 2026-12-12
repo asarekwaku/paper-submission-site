@@ -54,7 +54,7 @@ function deadlineBox(s, { lim = 300, intro = true } = {}) {
     <p class="label">${w.kind === "late" ? "Late-breaking abstracts are due" : "Abstracts are due"}</p>
     <p class="big">${esc(fmtCutoff(closes, { time: false }))}</p>
     <p class="countdown">${w.open ? "by 11:59 p.m. Eastern, " + esc(countdown(w.closes).toLowerCase()) : w.kind === "before" ? "The call opens " + esc(fmtET(s.call_opens, { time: false })) : "Submissions are closed"}</p>
-    ${intro ? `<p>Undergraduate, master's and doctoral students are invited to submit an abstract of up to ${lim} words. No full paper is needed, and the committee assigns oral or poster format after review.</p>` : ""}
+    ${intro ? `<p>Undergraduate, master's and doctoral students are invited to submit an abstract of up to ${lim} words.</p>` : ""}
     <div class="actions">
       ${w.open ? `<a class="btn btn-primary" href="${url("portal/edit.html")}">New submission</a>` : `<a class="btn btn-primary" aria-disabled="true" role="link">New submission</a>`}
       <a class="btn" href="${url("portal/index.html")}">My submissions</a>
@@ -144,7 +144,7 @@ function home({ settings: s, tracks, milestones, content, sessions }) {
           <dt>${fmtDay(s.day1)}</dt><dd>${fri.map((x) => esc(x.title)).join(", ") || "Registration and opening activities"}</dd>
           <dt>${fmtDay(s.day2)}</dt><dd>${sat.map((x) => esc(x.title)).join(", ") || "Keynotes, student oral talks and posters"}</dd>
           <dt>Talks</dt><dd>12 minutes to present, 3 for questions</dd>
-          <dt>Abstracts</dt><dd>Up to ${lim} words. No full paper needed</dd>
+          <dt>Abstracts</dt><dd>Up to ${lim} words</dd>
         </dl>
         <p style="margin-top:20px"><a href="${url("program.html")}">See the program overview</a></p>
       </div>
@@ -175,7 +175,7 @@ function call({ settings: s, tracks, milestones, content }) {
   const w = windowState(s);
   const lim = s.word_limit || 300;
   $("#main").innerHTML = `
-  ${banner(IMG.call, "Call for Abstracts", `Students are invited to submit abstracts of up to ${lim} words. This call requests abstracts only: no full paper is needed.`, "Present your research at the Mid-Atlantic Student Transportation Conference")}
+  ${banner(IMG.call, "Call for Abstracts", `Students are invited to submit abstracts of up to ${lim} words.`, "Present your research at the Mid-Atlantic Student Transportation Conference")}
   <section class="block"><div class="wrap layout-aside">
     <article class="prose">
       <h2 id="eligibility">Who can submit</h2>
@@ -193,15 +193,15 @@ function call({ settings: s, tracks, milestones, content }) {
 
       <h2 id="how">How to submit</h2>
       <ol>
-        <li><strong>Log in</strong> as an author with your email address. We email you a one-time code; no password is needed.</li>
-        <li><strong>Create one entry per abstract.</strong> Enter the title, up to three authors (first name and surname) in order, each author's role (Author &amp; presenter or Co-author; up to two presenters), the corresponding author who receives all notifications, primary track, optional secondary topic and the abstract text.</li>
+        <li><strong>Log in</strong> as an author. A one-time code will be sent to your email address.</li>
+        <li><strong>Create one entry per abstract.</strong> Enter the title, up to three authors (first name and last name) in order, each author's role (Author &amp; presenter or Co-author; up to two presenters), the corresponding author who receives all notifications, primary track, optional secondary topic and the abstract text.</li>
         <li><strong>Save a draft</strong> at any time and return to it before the deadline.</li>
         <li><strong>Preview and submit.</strong> You will receive a reference number, a receipt and a confirmation email.</li>
-        <li><strong>Edit if needed.</strong> You can revise and resubmit until the deadline; each submission is kept as a version.</li>
+        <li><strong>Edit if needed.</strong> You can revise and resubmit until the deadline.</li>
       </ol>
 
       <h2 id="abstract">Writing the abstract</h2>
-      <p>The abstract body is limited to <strong>${lim} words</strong>, excluding the title, authors and affiliations. Words are counted as whitespace-separated tokens, exactly as the form counts them. A strong abstract states:</p>
+      <p>The abstract body is limited to <strong>${lim} words</strong>, excluding the title, authors and affiliations. A strong abstract states:</p>
       <ul>
         <li>the <strong>objective</strong> or research question;</li>
         <li>the <strong>methods</strong> used;</li>
@@ -210,13 +210,9 @@ function call({ settings: s, tracks, milestones, content }) {
       </ul>
       <div class="callout info">Work in progress is welcome.</div>
 
-      <h2 id="review">Review and presentation format</h2>
-      ${paras(content.review_process)}
-      <p>Oral talks are 12 minutes plus 3 minutes for questions. Posters are proposed at 36 × 48 inches, portrait, subject to board confirmation. See <a href="${url("presenters.html")}">Presenter Information</a>.</p>
     </article>
 
     <aside>${deadlineBox(s, { lim, intro: false })}
-      <p class="muted" style="font-size:.88rem;margin-top:14px">Abstract only, up to ${lim} words. The committee assigns oral or poster format after review.</p>
     </aside>
   </div></section>`;
 }
@@ -267,13 +263,13 @@ function speakers({ speakers: list }) {
 // ── Presenter information ──
 function presenters({ settings: s, content }) {
   $("#main").innerHTML = `
-  ${banner(IMG.presenters, "Presenter information", "Every contributed presentation is delivered by a student. The committee assigns oral or poster format after review.", "Preparing your talk or poster")}
+  ${banner(IMG.presenters, "Presenter information", "Every contributed presentation is delivered by a student.", "Preparing your talk or poster")}
   <section class="block"><div class="wrap">
     <div class="grid grid-2">
       <article class="card"><span class="eyebrow">Oral presentation</span><h3>12 minutes + 3 for questions</h3>
         <ul><li>Slides in PDF or PowerPoint, 16:9 widescreen.</li><li>Sessions are grouped by track.</li><li>Arrive at your session room before it starts to load and test slides.</li></ul></article>
       <article class="card"><span class="eyebrow">Poster presentation</span><h3>36 × 48 inches, portrait</h3>
-        <ul><li>Proposed size, subject to board confirmation.</li><li>Include title, authors, affiliation and contact details.</li><li>A poster is a full presentation opportunity, not a lower tier.</li></ul></article>
+        <ul><li>Proposed size, subject to board confirmation.</li><li>Include title, authors, affiliation and contact details.</li></ul></article>
     </div>
   </div></section>
   <section class="block alt"><div class="wrap narrow prose">

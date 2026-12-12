@@ -52,8 +52,8 @@ export const MILESTONES = [
 
 export const CONTENT = {
   home_intro: "A two-day regional conference where students present transportation research to peers, faculty and practitioners. Friday opens with registration and welcome activities; Saturday is dedicated to keynotes, student oral talks and poster sessions.",
-  eligibility: "Undergraduate, master's and doctoral students may submit. Every contributed presentation must be delivered by a student. Faculty advisors and practitioners may appear as coauthors but do not present. Final eligibility by degree level and university is subject to committee approval.",
-  review_process: "Each abstract is routed to a reviewer in its primary track and scored from 1 to 5 on relevance, problem and objective, method, findings and research readiness, and clarity. The Chief Editor approves every decision before it is released. Authors do not choose oral or poster format; the committee assigns the format after review, and a poster is a full presentation opportunity, not a lower tier.",
+  eligibility: "Undergraduate, master's and doctoral students may submit. Every contributed presentation must be delivered by a student. Faculty advisors and practitioners may appear as coauthors but do not present.",
+  review_process: "Each abstract is routed to a reviewer in its primary track and scored from 1 to 5 on five criteria: relevance, problem and objective, method, findings and research readiness, and clarity. The Chief Editor approves every decision before it is released.",
   venue_info: "Room assignments, parking, directions and accessibility information will be posted here once confirmed.",
   presenter_info: "Confirmation deadline, registration link and materials instructions will be posted here once approved.",
 };

@@ -74,10 +74,6 @@ export function notConfigured(el) {
     <p style="margin:.4em 0 0">Organizers: follow the setup guide in <code>README.md</code> to connect the free Supabase project, then add its URL and anon key to <code>assets/js/config.js</code>.</p></div></div>`;
 }
 
-const WHO = {
-  new: "No account needed. Enter your email and we'll send a one-time code to verify it. Then you'll fill in the authors, presenters and your abstract. No password.",
-  back: "Enter the email you used before. We'll send a one-time code, then you can start a new abstract or check your earlier ones under My submissions.",
-};
 const ROLES = [["student", "Author"], ["reviewer", "Reviewer"], ["chief_editor", "Chief Editor"], ["organizer", "Organizer"]];
 // Which "Log in as" option starts selected: the last one picked, if it fits this page.
 function loginAs(staff) {
@@ -94,11 +90,7 @@ export function signIn(el, { heading = "Log in", intro = "", staff = false, subm
     el.innerHTML = `<section class="block"><div class="wrap auth-box">
       <span class="eyebrow">MASTC 2027</span>
       <h1 style="font-size:2rem">${esc(submit ? "Start your abstract" : heading)}</h1>
-      ${submit ? `<div class="toolbar" role="radiogroup" aria-label="Have you submitted before?" style="margin:8px 0 6px">
-          <label class="check" style="margin-right:18px"><input type="radio" name="who" value="new" checked> First time submitting</label>
-          <label class="check"><input type="radio" name="who" value="back"> I've submitted before</label></div>
-        <p class="muted" id="who-text">${WHO.new}</p>`
-      : `<p class="muted">${intro || "You'll receive a one-time code."}</p>`}
+      ${submit ? "" : `<p class="muted">${intro || "You'll receive a one-time code."}</p>`}
       <div class="field" style="margin:0 0 14px" ${submit ? "hidden" : ""}><span class="label" style="font-weight:600">Log in as</span>
         <div class="toolbar" role="radiogroup" aria-label="Log in as" style="margin:6px 0 0">
           ${ROLES.map(([k, l]) => `<label class="check" style="margin-right:16px"><input type="radio" name="login-as" value="${k}" ${k === loginAs(staff) ? "checked" : ""}> ${l}</label>`).join("")}</div></div>
@@ -128,11 +120,6 @@ export function signIn(el, { heading = "Log in", intro = "", staff = false, subm
       // Switch to the page for that role, unless we're already on it.
       if (isStaff !== staff) location.href = url(isStaff ? "staff/index.html" : "portal/index.html");
     }));
-    el.querySelectorAll('input[name="who"]').forEach((r) => r.addEventListener("change", () => {
-      el.querySelector("#who-text").textContent = WHO[r.value];
-      el.querySelector("#f-email button").textContent = r.value === "new" ? "Verify my email" : "Email me a code";
-    }));
-    if (submit) el.querySelector("#f-email button").textContent = "Verify my email";
     const msg = el.querySelector("#auth-msg");
     const fe = el.querySelector("#f-email"), fc = el.querySelector("#f-code");
     let email = "";
