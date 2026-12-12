@@ -324,7 +324,7 @@ function privacy({ settings: s }) {
       <li><strong>Your email address</strong>, to sign you in and to send sign-in codes and conference notices.</li>
       <li><strong>Your name</strong>, if you sign in with Google or add it yourself. Google sign-in shares only your name, email address and profile picture; we do not receive your password or any other Google data.</li>
       <li><strong>What you submit</strong>: abstract text, authors, affiliations, track, any PDF you upload, and the history of changes.</li>
-      <li><strong>Review records</strong>: reviewer scores, notes and decisions about your abstract.</li>
+      <li><strong>Review records</strong>: reviewer notes and decisions about your abstract.</li>
     </ul>
     <p>The site does not use advertising or tracking cookies. Your browser stores a sign-in session so you stay signed in.</p>
     <h2>Who can see it</h2>

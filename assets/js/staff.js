@@ -21,7 +21,6 @@ const historyHtml = (h, { forCe = false } = {}) => (h || []).length ? `<div clas
       · ${f.resolution === "accepted" ? "reviewer accepted" : f.resolution === "revised" ? "reviewer revised the review" : "waiting for the reviewer"}</p>
     ${paras(f.note)}</div>`).join("")}</div>` : "";
 const STATE = { queue: "Track queue", assigned: "Assigned", awaiting_ce: "Awaiting Chief Editor", changes_requested: "Feedback sent to reviewer", approved: "Decided (not sent yet)", sent: "Sent", none: "—" };
-const CRIT = [["relevance", "Relevance"], ["objective", "Problem & objective"], ["method", "Method"], ["findings", "Findings & readiness"], ["clarity", "Clarity"]];
 const STATUS = { undergraduate: "Undergraduate", masters: "Master's", doctoral: "Doctoral" };
 
 let C, PUB, ME, UID, roles = new Set(), active;
@@ -608,12 +607,6 @@ function reviewForm(a, el) {
           <p class="muted" style="font-size:.85rem;margin:6px 0 0">Or change your review below and submit it again.</p>` : ""}</div>` : ""}
       <fieldset style="border:none;padding:0;margin:0 0 14px" ${locked ? "disabled" : ""}>
         <legend class="sr-only">Review</legend>
-        <div class="field"><span class="label" style="font-weight:600">Scores <span class="req">*</span></span>
-          <span class="hint">1 Poor · 2 Fair · 3 Good · 4 Very good · 5 Excellent</span>
-          <div class="scores" style="margin-top:6px">${CRIT.map(([k, l]) => `<div class="field score-field" style="margin:0"><label for="s-${k}">${l}</label>
-            <select id="s-${k}" data-score="${k}"><option value="">–</option>${[1, 2, 3, 4, 5].map((n) => `<option ${r[k] === n ? "selected" : ""}>${n}</option>`).join("")}</select></div>`).join("")}</div>
-          <p class="score-total" id="score-total"></p>
-          <span class="error-text" id="scores-err"></span></div>
         <div class="field"><span class="label" style="font-weight:600">Recommendation <span class="req">*</span></span>
           <div class="toolbar" role="radiogroup" aria-label="Recommendation" style="margin:6px 0 0">
             ${choices.map((k) => `<label class="check" style="margin-right:18px"><input type="radio" name="outcome" value="${k}" ${base(cur) === k ? "checked" : ""}> ${esc(OUTCOME[k])}</label>`).join("")}</div>
@@ -644,19 +637,12 @@ function reviewForm(a, el) {
     </form></div>`;
   $("#r-pdf").addEventListener("click", () => pdfOf(a.packet));
   $("#r-att")?.addEventListener("click", () => openAttachment(a.packet.attachment_path));
-  const showTotal = () => {
-    const v = CRIT.map(([k]) => Number($("#s-" + k).value) || 0), t = v.reduce((x, y) => x + y, 0);
-    $("#score-total").innerHTML = v.every(Boolean) ? `Total <strong>${t} / 25</strong>` : "";
-  };
-  $$("select[data-score]", el).forEach((x) => x.addEventListener("change", showTotal));
-  showTotal();
   $$('input[name="outcome"]', el).forEach((x) => x.addEventListener("change", () => { $("#fmt-field").hidden = x.value !== "accepted"; }));
   const chosen = () => {
     const o = $('input[name="outcome"]:checked', el)?.value || "", f = $('input[name="format"]:checked', el)?.value;
     return o === "accepted" && f ? `accepted_${f}` : o;
   };
-  const payload = () => ({ ...Object.fromEntries(CRIT.map(([k]) => [k, Number($("#s-" + k).value) || null])),
-    outcome: chosen(), author_message: $("#author_message").value, confidential_notes: $("#confidential_notes").value });
+  const payload = () => ({ outcome: chosen(), author_message: $("#author_message").value, confidential_notes: $("#confidential_notes").value });
   const reload = () => go("reviews");
   $("#r-save")?.addEventListener("click", guard(async () => {
     await rpc("save_review", { p_assignment: a.assignment_id, p: payload() }); toast("Draft saved"); reload();
@@ -664,9 +650,7 @@ function reviewForm(a, el) {
   $("#r-submit")?.addEventListener("click", guard(async () => {
     $$(".error-text", el).forEach((x) => (x.textContent = ""));
     const p = payload();
-    const unscored = CRIT.some(([k]) => !p[k]);
-    if (unscored || !p.outcome || p.outcome === "accepted" || !p.author_message.trim()) {
-      if (unscored) $("#scores-err").textContent = "Score all five criteria from 1 to 5.";
+    if (!p.outcome || p.outcome === "accepted" || !p.author_message.trim()) {
       if (!p.outcome) $("#outcome-err").textContent = "Choose Accept or Reject.";
       if (p.outcome === "accepted") $("#format-err").textContent = "Choose Poster or Oral presentation.";
       if (!p.author_message.trim()) $("#author_message-err").textContent = "Write your review.";
@@ -796,7 +780,6 @@ async function approvals(pane) {
       <p><strong>Review and feedback:</strong></p><div class="preview" style="padding:16px">${paras(x.author_message || "")}</div>
       ${x.review?.confidential_notes ? `<p style="margin-top:12px"><strong>Confidential comments to you:</strong></p>${paras(x.review.confidential_notes)}` : ""}
       ${x.decline_rationale ? `<p style="margin-top:12px"><strong>Decline rationale:</strong></p>${paras(x.decline_rationale)}` : ""}
-      ${CRIT.some(([k]) => x.review?.[k]) ? `<p class="muted" style="font-size:.85rem;margin-top:12px">Scores: ${CRIT.map(([k, l]) => `${l} ${x.review?.[k] ?? "—"}`).join(" · ")} · <strong>Total ${CRIT.reduce((t, [k]) => t + (x.review?.[k] || 0), 0)} / 25</strong></p>` : ""}
       ${x.screening?.outcome === "flagged" ? `<div class="alert alert-warn" style="margin-top:10px">Screening flag: ${esc(x.screening.reason || "")}</div>` : ""}</div>
     ${historyHtml(x.history, { forCe: true })}</div>`;
   const paper = (x) => `<div>${packetHtml(x.packet)}
