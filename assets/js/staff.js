@@ -106,7 +106,6 @@ const asOrg = () => viewAs() === "organizer" && roles.has("admin") && ME.admin_o
 const TABS = [
   ["reviews", "Reviews", () => roles.has("reviewer") && viewAs() !== "chief_editor"],
   ["status", "Paper status", () => ["reviewer", "chief_editor"].some((r) => roles.has(r)) || asOrg()],
-  ["submissions", "Submissions", asOrg],
   ["authors", "Authors", asOrg],
   ["assign", "Assign papers", () => (roles.has("chief_editor") && viewAs() !== "reviewer") || asOrg()],
   ["approvals", "Chief Editor decisions", () => roles.has("chief_editor") && viewAs() !== "reviewer"],
@@ -131,7 +130,7 @@ function shell(main, s) {
   if (roles.has("admin") && !ME.admin_ok) toast("Admin tools need two-step verification. Sign in again to enable them.");
   const wanted = new URLSearchParams(location.search).get("tab");
   go(tabs.some(([k]) => k === wanted) ? wanted : tabs[0]?.[0]);
-  if (asOrg()) rpc("admin_submissions").then((r) => count("submissions", r.filter((x) => isNew(x)).length)).catch(() => {});
+  if (asOrg()) rpc("admin_submissions").then((r) => count("status", r.filter((x) => isNew(x)).length)).catch(() => {});
 }
 
 async function go(tab) {
@@ -143,7 +142,7 @@ async function go(tab) {
   const pane = $("#pane");
   pane.onclick = null;
   pane.innerHTML = `<p class="loading">Loading…</p>`;
-  ({ status, submissions, authors, reviews, assign, approvals, schedule, content, team })[tab]?.(pane).catch((e) => (pane.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`));
+  ({ status, authors, reviews, assign, approvals, schedule, content, team })[tab]?.(pane).catch((e) => (pane.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`));
 }
 const count = (k, n) => { const el = $(`[data-count="${k}"]`); if (el) { el.hidden = !n; el.textContent = n; } };
 
@@ -234,101 +233,27 @@ function stage(r) {
   return r.reviewer ? "Under review" : "Awaiting a reviewer";
 }
 
-// ───────────── Submissions (admin / track chair) ─────────────
-async function submissions(pane) {
-  const [rows, staffData] = await Promise.all([rpc("admin_submissions"), rpc("admin_staff").catch(() => ({ users: [] }))]);
-  const reviewers = staffData.users.filter((u) => u.roles?.some((r) => r.role === "reviewer" && r.active));
-  const isAdmin = roles.has("admin") && ME.admin_ok;
-  const k = {
-    total: rows.filter((r) => r.status !== "withdrawn").length,
-    late: rows.filter((r) => r.window === "late" && r.status !== "withdrawn").length,
-    flagged: rows.filter((r) => r.screening?.outcome === "flagged" && r.status !== "withdrawn").length,
-    fresh: rows.filter((r) => isNew(r)).length,
-    clar: rows.filter((r) => r.clarification && !r.clarification.responded_at).length,
-    withdrawn: rows.filter((r) => r.status === "withdrawn").length,
-  };
-  const queued = rows.filter((r) => r.review_state === "queue").length;
-  rows.sort(newestFirst);
-  count("submissions", k.fresh);
-  pane.innerHTML = `<h1 style="font-size:1.9rem">Submissions</h1>
-    <p class="muted">Everything authors sent in. Open one to read or screen it.</p>
-    <div class="kpis">
-      <div class="kpi"><b>${k.total}</b><span>Active submissions</span></div>
-      <div class="kpi"><b>${k.late}</b><span>Late window</span></div>
-      <div class="kpi"><b>${k.fresh}</b><span>New</span></div>
-      <div class="kpi"><b style="color:var(--danger)">${k.flagged}</b><span>Flagged in screening</span></div>
-      <div class="kpi"><b>${k.clar}</b><span>Clarifications open</span></div>
-      <div class="kpi"><b>${k.withdrawn}</b><span>Withdrawn</span></div>
-    </div>
-    <div class="toolbar">
-      <input type="search" id="q" placeholder="Search ID, title or author email" aria-label="Search by submission ID, title or author email">
-      <select id="f-track" aria-label="Track"><option value="">All tracks</option>${PUB.tracks.map((t) => `<option value="${t.id}">${esc(t.name)}</option>`).join("")}</select>
-      <select id="f-show" aria-label="Show"><option value="">All active</option><option value="new">New</option><option value="flagged">Flagged</option><option value="clar">Clarification open</option><option value="late">Late window</option><option value="withdrawn">Withdrawn</option></select>
-      ${isAdmin ? `<span style="flex:1"></span><button class="btn btn-ghost btn-sm" id="zip">Download PDFs (ZIP)</button><button class="btn btn-ghost btn-sm" id="csv">Export CSV</button>
-        ${queued ? `<button class="btn btn-dark btn-sm" id="route">Route queued abstracts (${queued})</button>` : ""}` : ""}
-    </div>
-    <div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Submitted by</th><th>Submitted</th><th>Version</th><th>Stage</th></tr></thead><tbody id="tb"></tbody></table></div>
-    <p class="muted" id="n" style="font-size:.88rem"></p>
-    <dialog id="det"><div class="dlg-body" id="det-body"></div><div class="dlg-foot"><button class="btn btn-ghost" id="det-close">Close</button></div></dialog>`;
-
-  const filtered = () => {
-    const q = $("#q").value.trim().toLowerCase(), t = $("#f-track").value, sh = $("#f-show").value;
-    const show = {
-      "": (r) => r.status !== "withdrawn",
-      new: (r) => isNew(r),
-      flagged: (r) => r.status !== "withdrawn" && r.screening?.outcome === "flagged",
-      clar: (r) => r.clarification && !r.clarification.responded_at,
-      late: (r) => r.status !== "withdrawn" && r.window === "late",
-      withdrawn: (r) => r.status === "withdrawn",
-    }[sh];
-    return rows.filter((r) => (!q || [r.ref, r.title, r.owner_email].some((x) => (x || "").toLowerCase().includes(q)))
-      && (!t || String(r.track_id) === t) && show(r));
-  };
-  const draw = () => {
-    const list = filtered(), s = seen();
-    $("#tb").innerHTML = list.map((r) => `<tr class="clickable" data-id="${r.id}" tabindex="0">
-      <td class="mono">${esc(r.ref || "—")}${isNew(r, s) ? ` <span class="chip chip-new">New</span>` : ""}${r.window === "late" ? ` <span class="chip">late</span>` : ""}</td>
-      <td>${esc(r.title)}${r.clarification && !r.clarification.responded_at ? ` <span class="chip">clarification</span>` : ""}${r.screening?.outcome === "flagged" ? ` <span class="chip">flagged</span>` : ""}</td>
-      <td><span class="chip ${trackClass(r.track_id)}"><span class="dot"></span>T${r.track_id}</span></td>
-      <td>${esc(r.owner_email || "—")}</td>
-      <td>${r.submitted_at ? esc(fmtET(r.submitted_at)) : "—"}</td>
-      <td>${r.version ? `v${r.version}` : "—"}</td>
-      <td>${esc(stage(r))}</td></tr>`).join("")
-      || `<tr><td colspan="7" class="empty">No submissions match.</td></tr>`;
-    $("#n").textContent = `${list.length} of ${rows.length} shown`;
-  };
-  $$(".toolbar input, .toolbar select", pane).forEach((x) => x.addEventListener("input", draw));
-  draw();
-  const open = (id) => { markSeen(id); draw(); count("submissions", rows.filter((r) => isNew(r)).length); detail(rows.find((r) => r.id === id), reviewers, isAdmin, () => go("submissions")); };
-  $("#tb").addEventListener("click", (e) => {
-    const tr = e.target.closest("tr[data-id]"); if (tr) open(tr.dataset.id);
-  });
-  $("#tb").addEventListener("keydown", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr && e.key === "Enter") open(tr.dataset.id); });
-  $("#det-close").addEventListener("click", () => $("#det").close());
-  $("#route")?.addEventListener("click", guard(async () => { const r = await rpc("admin_route_queue"); toast(`${r.assigned} abstract(s) assigned`); go("submissions"); }));
-
-  $("#csv")?.addEventListener("click", guard(async () => {
-    const list = filtered();
-    const packets = await rpc("staff_packets", { p_ids: list.map((r) => r.id), p_purpose: "csv" });
-    const byId = Object.fromEntries(packets.map((p) => [p.id, p]));
-    const head = ["submission_id", "version", "title", "track", "secondary_topic", "authors", "corresponding_email", "presenters", "status", "review_state", "reviewer", "decision", "confirmation", "submitted_at"];
-    const csv = [head, ...list.map((r) => { const p = byId[r.id] || {}; return [r.ref, r.version, r.title, trackName(PUB.tracks, r.track_id), p.secondary_topic, (p.authors || []).map((a) => personName(a) + (a.affiliation ? ` (${a.affiliation})` : "")).join("; "),
-      p.authors?.[p.corresponding]?.email || "", presentersOf(p), r.status, STATE[r.review_state], r.reviewer, r.decision?.outcome ? OUTCOME[r.decision.outcome] : "", r.decision?.response || "", r.submitted_at]; })]
-      .map((row) => row.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
-    save(new Blob(["﻿" + csv], { type: "text/csv" }), `mastc2027_submissions_${new Date().toISOString().slice(0, 10)}.csv`);
-  }));
-  $("#zip")?.addEventListener("click", guard(async (e) => {
-    const list = filtered().filter((r) => r.version > 0);
-    if (!list.length) return toast("Nothing to download", true);
-    e.target.disabled = true; e.target.textContent = "Preparing…";
-    try {
-      const [{ default: JSZip }, packets] = await Promise.all([import("https://esm.sh/jszip@3.10.1"), rpc("staff_packets", { p_ids: list.map((r) => r.id), p_purpose: "zip" })]);
-      const zip = new JSZip();
-      for (const p of packets) zip.file(pdfName(p), (await abstractPdf(p, { trackName: p.track_name, conference: PUB.settings.name })).output("arraybuffer"));
-      save(await zip.generateAsync({ type: "blob" }), `mastc2027_abstracts_${new Date().toISOString().slice(0, 10)}.zip`);
-    } finally { e.target.disabled = false; e.target.textContent = "Download PDFs (ZIP)"; }
-  }));
-}
+// ───────────── Organizer exports (used on Paper status) ─────────────
+const exportCsv = guard(async (list) => {
+  const packets = await rpc("staff_packets", { p_ids: list.map((r) => r.id), p_purpose: "csv" });
+  const byId = Object.fromEntries(packets.map((p) => [p.id, p]));
+  const head = ["submission_id", "version", "title", "track", "secondary_topic", "authors", "corresponding_email", "presenters", "status", "review_state", "reviewer", "decision", "confirmation", "submitted_at"];
+  const csv = [head, ...list.map((r) => { const p = byId[r.id] || {}; return [r.ref, r.version, r.title, trackName(PUB.tracks, r.track_id), p.secondary_topic, (p.authors || []).map((a) => personName(a) + (a.affiliation ? ` (${a.affiliation})` : "")).join("; "),
+    p.authors?.[p.corresponding]?.email || "", presentersOf(p), r.status, STATE[r.review_state], r.reviewer, r.decision?.outcome ? OUTCOME[r.decision.outcome] : "", r.decision?.response || "", r.submitted_at]; })]
+    .map((row) => row.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+  save(new Blob(["\ufeff" + csv], { type: "text/csv" }), `mastc2027_submissions_${new Date().toISOString().slice(0, 10)}.csv`);
+});
+const exportZip = guard(async (btn, all) => {
+  const list = all.filter((r) => r.version > 0);
+  if (!list.length) return toast("Nothing to download", true);
+  btn.disabled = true; btn.textContent = "Preparing…";
+  try {
+    const [{ default: JSZip }, packets] = await Promise.all([import("https://esm.sh/jszip@3.10.1"), rpc("staff_packets", { p_ids: list.map((r) => r.id), p_purpose: "zip" })]);
+    const zip = new JSZip();
+    for (const p of packets) zip.file(pdfName(p), (await abstractPdf(p, { trackName: p.track_name, conference: PUB.settings.name })).output("arraybuffer"));
+    save(await zip.generateAsync({ type: "blob" }), `mastc2027_abstracts_${new Date().toISOString().slice(0, 10)}.zip`);
+  } finally { btn.disabled = false; btn.textContent = "Download PDFs (ZIP)"; }
+});
 
 function alertList(title, items) {
   const d = Object.assign(document.createElement("dialog"), { innerHTML: `<div class="dlg-body"><p><strong>${esc(title)}</strong></p><ul>${items.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div><div class="dlg-foot"><button class="btn btn-ghost">Close</button></div>` });
@@ -423,7 +348,12 @@ function paperStatus(r) {
 
 let statusView = null;
 async function status(pane) {
-  const all = await rpc("status_board");
+  const org = asOrg();
+  const [all, subList] = await Promise.all([rpc("status_board"), org ? rpc("admin_submissions") : []]);
+  const sub = Object.fromEntries(subList.map((r) => [r.id, r]));
+  if (org) all.sort((a, b) => newestFirst(sub[a.id] || {}, sub[b.id] || {}));
+  const queued = subList.filter((r) => r.review_state === "queue").length;
+  if (org) count("status", subList.filter((r) => isNew(r)).length);
   const isMine = (r) => r.mine || r.mine_ce || (roles.has("chief_editor") && r.review_done && !r.ce_done && !r.mine);
   const mineRows = all.filter(isMine);
   if (!statusView) statusView = mineRows.length ? "mine" : "all";
@@ -455,25 +385,31 @@ async function status(pane) {
     <div class="toolbar">
       ${asOrg() && unsent.length ? `<button class="btn btn-dark btn-sm" id="sb-all">Send all ${unsent.length} decided to authors</button>` : ""}
       <input type="search" id="sb-q" placeholder="Search ID, title or reviewer" aria-label="Search">
-      <select id="sb-f" aria-label="Filter by status"><option value="">All papers</option><option value="none">Awaiting a reviewer</option><option value="reviewing">Under review</option>
+      <select id="sb-f" aria-label="Filter by status"><option value="">All papers</option>${org ? `<option value="new">New</option><option value="flagged">Flagged in screening</option><option value="clar">Clarification open</option><option value="late">Late window</option>` : ""}<option value="none">Awaiting a reviewer</option><option value="reviewing">Under review</option>
         <option value="ce">With Chief Editor</option><option value="acc">Accepted</option><option value="rej">Rejected</option><option value="sent">Sent to author</option><option value="pres">Presentation details sent</option><option value="withdrawn">Withdrawn</option></select>
-
+      ${org ? `<span style="flex:1"></span><button class="btn btn-ghost btn-sm" id="zip">Download PDFs (ZIP)</button><button class="btn btn-ghost btn-sm" id="csv">Export CSV</button>
+        ${queued ? `<button class="btn btn-dark btn-sm" id="route">Route queued abstracts (${queued})</button>` : ""}` : ""}
     </div>
     <div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Reviewer</th><th>Review</th><th>Chief Editor</th><th>Sent to author</th><th>Paper status</th><th>Presentation</th></tr></thead><tbody id="sb-tb"></tbody></table></div>
-    <p class="muted" id="sb-n" style="font-size:.88rem"></p>`;
+    <p class="muted" id="sb-n" style="font-size:.88rem"></p>
+    <dialog id="det"><div class="dlg-body" id="det-body"></div><div class="dlg-foot"><button class="btn btn-ghost" id="det-close">Close</button></div></dialog>`;
   const match = (r, f) => ({
     none: !r.reviewer && !r.ce_done && r.status !== "withdrawn", reviewing: r.reviewer && !r.review_done && !r.ce_done && r.status !== "withdrawn",
     ce: r.review_done && !r.ce_done && r.status !== "withdrawn", acc: r.ce_done && isAcc(r.final), rej: r.ce_done && !isAcc(r.final), sent: !!r.sent_at, pres: !!r.pres, withdrawn: r.status === "withdrawn",
+    new: isNew(sub[r.id] || {}), flagged: r.status !== "withdrawn" && sub[r.id]?.screening?.outcome === "flagged",
+    clar: !!sub[r.id]?.clarification && !sub[r.id].clarification.responded_at, late: r.status !== "withdrawn" && sub[r.id]?.window === "late",
   })[f];
+  let shown = rows;
   const draw = () => {
     const q = $("#sb-q").value.trim().toLowerCase(), f = $("#sb-f").value;
-    const list = rows.filter((r) => (!q || [r.ref, r.title, r.reviewer].some((x) => (x || "").toLowerCase().includes(q))) && (!f || match(r, f)));
+    const list = shown = rows.filter((r) => (!q || [r.ref, r.title, r.reviewer, sub[r.id]?.owner_email].some((x) => (x || "").toLowerCase().includes(q))) && (!f || match(r, f)));
+    const s = seen();
     $$("[data-kpi]", pane).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.kpi === f)));
     $("#sb-tb").innerHTML = list.map((r) => {
-      const [st, cls, sub] = paperStatus(r);
-      return `<tr>
-        <td class="mono">${esc(r.ref || "—")}</td>
-        <td>${esc(r.title || "")}${r.mine ? ` <span class="chip">your review</span>` : ""}${r.mine_ce ? ` <span class="chip">your decision</span>` : ""}</td>
+      const [st, cls, note] = paperStatus(r), x = sub[r.id];
+      return `<tr${x ? ` class="clickable" data-id="${r.id}" tabindex="0"` : ""}>
+        <td class="mono">${esc(r.ref || "—")}${x && isNew(x, s) ? ` <span class="chip chip-new">New</span>` : ""}${x?.window === "late" ? ` <span class="chip">late</span>` : ""}</td>
+        <td>${esc(r.title || "")}${x?.screening?.outcome === "flagged" ? ` <span class="chip">flagged</span>` : ""}${x?.clarification && !x.clarification.responded_at ? ` <span class="chip">clarification</span>` : ""}${r.mine ? ` <span class="chip">your review</span>` : ""}${r.mine_ce ? ` <span class="chip">your decision</span>` : ""}</td>
         <td>${r.track_id ? `<span class="chip ${trackClass(r.track_id)}"><span class="dot"></span>T${r.track_id}</span>` : "—"}</td>
         <td>${r.status === "withdrawn" ? `<span class="muted">—</span>` : esc(r.reviewer || "Not assigned")}</td>
         <td>${r.review_done ? `<span class="badge-yes">Reviewed, forwarded to Chief Editor</span><br><small class="muted">Recommended ${esc(OUTCOME[r.recommended] || "—")}${r.review_at ? ` · ${esc(fmtET(r.review_at))}` : ""}</small>`
@@ -483,7 +419,7 @@ async function status(pane) {
           : r.review_done ? "Pending" : r.ce_feedback ? "Feedback sent" : "—"}</td>
         <td>${r.sent_at ? `<span class="badge-yes">Yes</span><br><small class="muted">${esc(fmtET(r.sent_at))}</small>` : r.status === "withdrawn" ? "—"
           : asOrg() && r.ce_done && r.decision_id ? `<button type="button" class="btn btn-ghost btn-sm" data-send="${r.decision_id}">Send to author</button>` : "Not yet"}</td>
-        <td><span class="${cls}">${esc(st)}</span>${sub ? `<br><small class="muted">${esc(sub)}</small>` : ""}${r.response ? `<br><small class="muted">presenter ${esc(r.response)}</small>` : ""}</td>
+        <td><span class="${cls}">${esc(st)}</span>${note ? `<br><small class="muted">${esc(note)}</small>` : ""}${r.response ? `<br><small class="muted">presenter ${esc(r.response)}</small>` : ""}</td>
         <td>${r.pres ? `<strong>${r.final === "accepted_oral" ? "Oral" : "Poster"}</strong><br><small>${esc(fmtDay(r.pres.day))}${r.pres.start ? `, ${esc(hhmm(r.pres.start))}${r.pres.end ? `–${esc(hhmm(r.pres.end))}` : ""}` : ""}${r.pres.room ? `<br>${esc(r.pres.room)}` : ""}${r.pres.session ? `<br>${esc(r.pres.session)}` : ""}${r.pres.pres_zone ? `<br>Zone ${esc(r.pres.pres_zone)}` : ""}${r.pres.poster_number ? `, poster ${esc(r.pres.poster_number)}` : ""}${r.schedule_sent_at ? `<br><span class="muted">sent to author ${esc(fmtET(r.schedule_sent_at))}</span>` : ""}</small>`
           : r.ce_done && isAcc(r.final) && r.sent_at ? `<small class="muted">Details not sent yet</small>` : "—"}</td></tr>`;
     }).join("") || `<tr><td colspan="9" class="empty">No papers match.</td></tr>`;
@@ -491,8 +427,15 @@ async function status(pane) {
   };
   $$(".toolbar input, .toolbar select", pane).forEach((x) => x.addEventListener("input", draw));
   $$("[data-view]", pane).forEach((b) => b.addEventListener("click", () => { statusView = b.dataset.view; go("status"); }));
+  const open = (id) => { markSeen(id); draw(); count("status", subList.filter((r) => isNew(r)).length); detail(sub[id], [], true, () => go("status")); };
+  $("#sb-tb").addEventListener("keydown", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr && e.key === "Enter" && e.target === tr) open(tr.dataset.id); });
+  $("#det-close")?.addEventListener("click", () => $("#det").close());
+  $("#csv")?.addEventListener("click", () => exportCsv(shown.map((r) => sub[r.id]).filter(Boolean)));
+  $("#zip")?.addEventListener("click", (e) => exportZip(e.target, shown.map((r) => sub[r.id]).filter(Boolean)));
+  $("#route")?.addEventListener("click", guard(async () => { const r = await rpc("admin_route_queue"); toast(`${r.assigned} abstract(s) assigned`); go("status"); }));
   $("#sb-tb").addEventListener("click", guard(async (e) => {
-    const b = e.target.closest("[data-send]"); if (!b) return;
+    const b = e.target.closest("[data-send]");
+    if (!b) { const tr = e.target.closest("tr[data-id]"); if (tr) open(tr.dataset.id); return; }
     if (!confirm("Send this decision to the author now? One email will be sent.")) return;
     await rpc("ce_send_decision", { p_decision: b.dataset.send }); toast("Decision sent to the author"); go("status");
   }));
