@@ -21,12 +21,12 @@ export async function abstractPdf(c, { trackName = "", conference = "Mid-Atlanti
   text(c.title, 17, "bold", [14, 26, 43], 5); y += 4;
   if (c.authors?.length) {
     const nm = (a) => [a.first_name, a.surname].filter(Boolean).join(" ") || a.name || "";
-    text(c.authors.map((a, i) => `${nm(a)}${i === c.corresponding ? "*" : ""}${a.affiliation ? ` (${a.affiliation})` : ""}`).join("; ")
+    text(c.authors.map((a, i) => `${nm(a)}${i === c.corresponding ? "*" : ""}${a.presenter ? " (presenter)" : a.affiliation ? ` (${a.affiliation})` : ""}`).join("; ")
       + (c.copresenter ? `; co-presenter ${nm(c.copresenter)}` : "") + (Number.isInteger(c.corresponding) ? "   (* corresponding author)" : ""), 10.5, "normal", [50, 60, 80]);
   }
   y += 6;
   const meta = [
-    ["Presenting", c.presenter_name && `${c.presenter_name}${c.student_status ? `, ${STATUS[c.student_status] || c.student_status}` : ""}`],
+    ["Presenting", !c.authors?.some((a) => a.presenter) && c.presenter_name && `${c.presenter_name}${c.student_status ? `, ${STATUS[c.student_status] || c.student_status}` : ""}`],
     ["Advisor", c.advisor],
     ["Primary track", trackName || c.track_name],
     ["Secondary topic", c.secondary_topic],

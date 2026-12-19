@@ -1,7 +1,7 @@
 // Staff workspace: submissions, reviews, Chief Editor approvals, content and team.
 // Navigation is derived from the signed-in user's roles; the server checks every
 // call again, so hiding a tab is a convenience, not the security boundary.
-import { header, db, loadPublic, esc, paras, fmtET, fmtCutoff, fmtDay, url, toast, trackName, trackClass, wordCount, authorsHtml, presentersOf, personName } from "./site.js";
+import { header, db, loadPublic, esc, paras, fmtET, fmtCutoff, fmtDay, url, toast, trackName, trackClass, wordCount, authorsHtml, presentersOf, presenterUntagged, personName } from "./site.js";
 import { requireSession, signOut } from "./auth.js";
 import { abstractPdf, pdfName, downloadAbstract } from "./pdf.js";
 
@@ -152,7 +152,7 @@ function packetHtml(p, { blindNote = false } = {}) {
     <span class="eyebrow">${esc(p.ref)} · version ${p.version} · ${esc(p.track_name || "")}</span>
     <h2>${esc(p.title)}</h2>
     ${p.authors ? `<div class="authors">${authorsHtml(p)}</div>
-      <p class="muted" style="font-size:.9rem;margin:6px 0 0">Presenting: <strong>${esc(presentersOf(p))}</strong>${p.student_status ? ` (${STATUS[p.student_status]})` : ""}${p.advisor ? ` · Advisor: ${esc(p.advisor)}` : ""}</p>`
+      ${presenterUntagged(p) || p.student_status || p.advisor ? `<p class="muted" style="font-size:.9rem;margin:6px 0 0">${presenterUntagged(p) ? `Presenting: <strong>${esc(presentersOf(p))}</strong>` : ""}${p.student_status ? ` (${STATUS[p.student_status]})` : ""}${p.advisor ? ` · Advisor: ${esc(p.advisor)}` : ""}</p>` : ""}`
       : blindNote ? `<p class="muted">Author details are hidden under blind review.</p>` : ""}
     ${p.secondary_topic ? `<p class="muted" style="font-size:.9rem;margin:4px 0 0">Secondary topic: ${esc(p.secondary_topic)}</p>` : ""}
     ${p.ongoing ? `<p><span class="chip">Ongoing research</span></p>` : ""}

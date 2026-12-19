@@ -1,6 +1,6 @@
 // Author portal: dashboard, submission form and submission detail.
 import { header, footer, db, loadPublic, esc, paras, fmtET, fmtCutoff, wordCount, normalizeSpaces, windowState,
-  url, toast, trackName, authorsHtml, presentersOf } from "./site.js";
+  url, toast, trackName, authorsHtml, presentersOf, presenterUntagged } from "./site.js";
 import { requireSession, signOut } from "./auth.js";
 import { downloadAbstract } from "./pdf.js";
 
@@ -323,7 +323,7 @@ async function edit({ settings, tracks }, s) {
     $("#pv-body").innerHTML = `<p class="eyebrow">Check your abstract before submitting</p>
       <div class="preview"><h2 id="pv-title">${esc(v.title)}</h2>
         <div class="authors">${authorsHtml(v)}</div>
-        <p class="muted" style="margin:8px 0 0;font-size:.92rem">Presenting: <strong>${esc(presentersOf(v))}</strong><br>
+        <p class="muted" style="margin:8px 0 0;font-size:.92rem">${presenterUntagged(v) ? `Presenting: <strong>${esc(presentersOf(v))}</strong><br>` : ""}
         Track: <strong>${esc(trackName(tracks, v.track_id))}</strong>${v.secondary_topic ? ` · Secondary topic: ${esc(v.secondary_topic)}` : ""}${v.ongoing ? " · Ongoing research" : ""}</p>
         <div class="abstract-text">${esc(v.abstract)}</div>
         <p class="mono muted" style="margin-top:14px">${wordCount(v.abstract)} words${attachment ? ` · Attachment: ${esc(attachment.name)}` : ""}</p></div>
@@ -390,7 +390,7 @@ async function detail({ settings, tracks }, s) {
         <div class="preview">
           <h2>${esc(content.title || "Untitled")}</h2>
           <div class="authors">${authorsHtml(content)}</div>
-          <p class="muted" style="margin:8px 0 0;font-size:.92rem">Presenting: <strong>${esc(presentersOf(content) || "—")}</strong>${content.student_status ? ` (${STATUS[content.student_status]})` : ""}<br>
+          <p class="muted" style="margin:8px 0 0;font-size:.92rem">${presenterUntagged(content) ? `Presenting: <strong>${esc(presentersOf(content) || "—")}</strong>${content.student_status ? ` (${STATUS[content.student_status]})` : ""}<br>` : ""}
           Track: <strong>${esc(trackName(tracks, content.track_id))}</strong>${content.secondary_topic ? ` · ${esc(content.secondary_topic)}` : ""}${content.ongoing ? " · Ongoing research" : ""}</p>
           <div class="abstract-text">${esc(content.abstract || "")}</div>
           <p class="mono muted" style="margin-top:14px">${wordCount(content.abstract)} words${v ? ` · version ${v.version}` : " · draft"}</p>

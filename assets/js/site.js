@@ -198,4 +198,6 @@ export const authorsHtml = (c) => (c.authors || []).map((a, i) => `${esc(personN
   + (c.copresenter ? `; co-presenter ${esc(personName(c.copresenter))}` : "")
   + (Number.isInteger(c.corresponding) ? ` <span class="muted" style="font-size:.85rem">· * corresponding author</span>` : "");
 export const presentersOf = (c) => [...(c.authors || []).filter((a) => a.presenter), ...(c.copresenter ? [c.copresenter] : [])].map(personName).join(" and ") || c.presenter_name || "";
+// Only old entries without a (presenter) tag on an author need a separate "Presenting" line.
+export const presenterUntagged = (c) => !(c.authors || []).some((a) => a.presenter);
 export const personName = (a = {}) => [a.first_name, a.surname].filter(Boolean).join(" ") || a.name || "";
