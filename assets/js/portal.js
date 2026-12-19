@@ -187,7 +187,7 @@ async function edit({ settings, tracks }, s) {
     <div class="author-fields">
       <div class="field" style="margin:0"><label for="a${i}-first">First name <span class="req">*</span></label><input id="a${i}-first" type="text" data-k="first_name" value="${esc(a.first_name || (!a.surname && a.name) || "")}"></div>
       <div class="field" style="margin:0"><label for="a${i}-last">Last name <span class="req">*</span></label><input id="a${i}-last" type="text" data-k="surname" value="${esc(a.surname || "")}"></div>
-      <div class="field" style="margin:0"><label for="a${i}-email">Email${i === corresponding ? ` <span class="req">*</span>` : ""}</label><input id="a${i}-email" type="email" data-k="email" value="${esc(a.email || "")}"></div>
+      <div class="field" style="margin:0"><label for="a${i}-email">Email <span class="req">*</span></label><input id="a${i}-email" type="email" data-k="email" value="${esc(a.email || "")}"></div>
     </div>
     <div class="toolbar" style="margin:10px 0 0;gap:18px">
       <label>Role <select data-k="role" aria-label="Author ${i + 1} role">
@@ -281,7 +281,7 @@ async function edit({ settings, tracks }, s) {
     if (!v.authors.length) e.authors = "Add at least one author.";
     v.authors.forEach((a, i) => {
       if (!a.first_name || !a.surname) e.authors = `Author ${i + 1} needs a first name and a last name.`;
-      else if (a.email && !okEmail(a.email)) e.authors = `Author ${i + 1} has an invalid email.`;
+      else if (!okEmail(a.email)) e.authors = `Author ${i + 1} needs a valid email.`;
     });
     const nPres = v.authors.filter((a) => a.presenter).length;
     if (!nPres) e.presenters = "Set at least one author's role to Author & presenter.";

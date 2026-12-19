@@ -107,7 +107,7 @@ const TABS = [
   ["new", "New submissions", asOrg],
   ["reviews", "Reviews", () => roles.has("reviewer") && viewAs() !== "chief_editor"],
   ["status", "Paper status", () => ["reviewer", "chief_editor"].some((r) => roles.has(r)) || asOrg()],
-  ["authors", "Authors", asOrg],
+  ["authors", "Authors Database", asOrg],
   ["assign", "Assign papers", () => (roles.has("chief_editor") && viewAs() !== "reviewer") || asOrg()],
   ["approvals", "Chief Editor decisions", () => roles.has("chief_editor") && viewAs() !== "reviewer"],
   ["schedule", "Presentation schedule", asOrg],
@@ -161,58 +161,65 @@ function packetHtml(p, { blindNote = false } = {}) {
 }
 const pdfOf = (p) => downloadAbstract({ ...p, track_id: p.track_id }, { trackName: p.track_name, conference: PUB.settings.name });
 
-// ───────────── Authors (organizers): everyone named on an abstract ─────────────
+// ───────────── Authors Database (organizers): one row per person named on an abstract ─────────────
 async function authors(pane) {
   const subs = (await rpc("admin_submissions")).filter((r) => r.version > 0);
   const packets = subs.length ? await rpc("staff_packets", { p_ids: subs.map((r) => r.id), p_purpose: "authors" }) : [];
   const byId = Object.fromEntries(packets.map((p) => [p.id, p]));
-  const people = subs.flatMap((r) => {
+  const map = new Map();
+  for (const r of subs) {
     const p = byId[r.id] || {};
-    return (p.authors || []).map((a, i) => ({
-      name: personName(a), email: a.email || "", affiliation: a.affiliation || "",
-      role: [i === 0 ? "First author" : `Author ${i + 1}`, a.presenter ? "presenter" : "", i === p.corresponding ? "corresponding" : ""].filter(Boolean).join(", "),
-      ref: r.ref, title: r.title || p.title || "", track: trackName(PUB.tracks, r.track_id), signin: r.owner_email || "",
-      status: r.status === "withdrawn" ? "Withdrawn" : r.decision?.state === "sent" ? (AUTHOR_OUTCOME[r.decision.outcome] || "Decided") : "Under review",
-      submitted: r.submitted_at,
-    }));
-  });
-  const emails = [...new Set(people.map((x) => x.email.toLowerCase()).filter(Boolean))];
-  pane.innerHTML = `<h1 style="font-size:1.9rem">Authors</h1>
-    <p class="muted">Everyone named on a submitted abstract.</p>
-    <div class="kpis"><div class="kpi"><b>${people.length}</b><span>Author entries</span></div>
-      <div class="kpi"><b>${emails.length}</b><span>Unique emails</span></div>
+    (p.authors || []).forEach((a, i) => {
+      const name = personName(a), email = (a.email || "").trim();
+      const key = email.toLowerCase() || `name:${name.toLowerCase()}`;
+      const x = map.get(key) || { name, email, papers: [], roles: new Set(), first: r.submitted_at, last: r.submitted_at };
+      x.papers.push({ ref: r.ref, title: r.title || p.title || "",
+        status: r.status === "withdrawn" ? "Withdrawn" : r.decision?.state === "sent" ? (AUTHOR_OUTCOME[r.decision.outcome] || "Decided") : "Under review" });
+      x.roles.add(i === 0 ? "First author" : "Co-author");
+      if (a.presenter) x.roles.add("Presenter");
+      if (i === p.corresponding) x.roles.add("Corresponding");
+      if ((r.submitted_at || "") < (x.first || "")) x.first = r.submitted_at;
+      if ((r.submitted_at || "") > (x.last || "")) { x.last = r.submitted_at; x.name = name || x.name; }
+      map.set(key, x);
+    });
+  }
+  const people = [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
+  pane.innerHTML = `<h1 style="font-size:1.9rem">Authors Database</h1>
+    <p class="muted">Every author and co-author on a submitted abstract, for future conference mailings.</p>
+    <div class="kpis"><div class="kpi"><b>${people.length}</b><span>People</span></div>
+      <div class="kpi"><b>${people.filter((x) => x.email).length}</b><span>With email</span></div>
       <div class="kpi"><b>${subs.length}</b><span>Abstracts</span></div></div>
     <div class="toolbar">
       <input type="search" id="au-q" placeholder="Search name, email, ID or title" aria-label="Search authors">
       <span style="flex:1"></span>
       <button class="btn btn-ghost btn-sm" id="au-copy">Copy email list</button>
       <button class="btn btn-ghost btn-sm" id="au-csv">Export CSV</button></div>
-    <div class="table-wrap"><table class="data"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>ID</th><th>Title</th><th>Track</th><th>Status</th></tr></thead><tbody id="au-tb"></tbody></table></div>
+    <div class="table-wrap"><table class="data"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Abstracts</th></tr></thead><tbody id="au-tb"></tbody></table></div>
     <p class="muted" id="au-n" style="font-size:.88rem"></p>`;
   const filtered = () => {
     const q = $("#au-q").value.trim().toLowerCase();
-    return people.filter((x) => !q || [x.name, x.email, x.ref, x.title, x.affiliation].some((v) => (v || "").toLowerCase().includes(q)));
+    return people.filter((x) => !q || [x.name, x.email, ...x.papers.flatMap((p) => [p.ref, p.title])].some((v) => (v || "").toLowerCase().includes(q)));
   };
   const draw = () => {
     const list = filtered();
-    $("#au-tb").innerHTML = list.map((x) => `<tr><td>${esc(x.name || "—")}${x.affiliation ? `<br><small class="muted">${esc(x.affiliation)}</small>` : ""}</td>
-      <td>${x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : "—"}</td><td>${esc(x.role)}</td>
-      <td class="mono">${esc(x.ref || "—")}</td><td>${esc(x.title)}</td><td>${esc(x.track || "—")}</td><td>${esc(x.status)}</td></tr>`).join("")
-      || `<tr><td colspan="7" class="empty">No authors match.</td></tr>`;
+    $("#au-tb").innerHTML = list.map((x) => `<tr><td>${esc(x.name || "—")}</td>
+      <td>${x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : "—"}</td><td>${esc([...x.roles].join(", "))}</td>
+      <td>${x.papers.map((p) => `<span class="mono">${esc(p.ref || "—")}</span> ${esc(p.title)} <small class="muted">(${esc(p.status)})</small>`).join("<br>")}</td></tr>`).join("")
+      || `<tr><td colspan="4" class="empty">No authors match.</td></tr>`;
     $("#au-n").textContent = `${list.length} of ${people.length} shown`;
   };
   $("#au-q").addEventListener("input", draw);
   draw();
   $("#au-copy").addEventListener("click", guard(async () => {
-    const list = [...new Set(filtered().map((x) => x.email.toLowerCase()).filter(Boolean))];
+    const list = filtered().map((x) => x.email).filter(Boolean);
     await navigator.clipboard.writeText(list.join(", "));
     toast(`${list.length} email address(es) copied`);
   }));
   $("#au-csv").addEventListener("click", () => {
-    const head = ["name", "email", "affiliation", "role", "submission_id", "title", "track", "status", "signed_in_as", "submitted_at"];
-    const csv = [head, ...filtered().map((x) => [x.name, x.email, x.affiliation, x.role, x.ref, x.title, x.track, x.status, x.signin, x.submitted])]
+    const head = ["name", "email", "roles", "submission_ids", "titles", "first_submitted", "last_submitted"];
+    const csv = [head, ...filtered().map((x) => [x.name, x.email, [...x.roles].join("; "), x.papers.map((p) => p.ref).join("; "), x.papers.map((p) => p.title).join("; "), x.first, x.last])]
       .map((row) => row.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
-    save(new Blob(["\ufeff" + csv], { type: "text/csv" }), `mastc2027_authors_${new Date().toISOString().slice(0, 10)}.csv`);
+    save(new Blob(["\ufeff" + csv], { type: "text/csv" }), `mastc2027_authors_database_${new Date().toISOString().slice(0, 10)}.csv`);
   });
 }
 
