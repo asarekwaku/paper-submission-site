@@ -475,12 +475,10 @@ async function status(pane) {
   $("#sb-tb").addEventListener("click", guard(async (e) => {
     const b = e.target.closest("[data-send]");
     if (!b) { const tr = e.target.closest("tr[data-id]"); if (tr) open(tr.dataset.id); return; }
-    if (!confirm("Send this decision to the author now? One email will be sent.")) return;
-    await rpc("ce_send_decision", { p_decision: b.dataset.send }); toast("Decision sent to the author"); go("status");
+    return previewSend("decision", [b.dataset.send], () => go("status"));
   }));
   $("#sb-all")?.addEventListener("click", guard(async () => {
-    if (!confirm(`Send ${unsent.length} decision(s) to the authors now? Each author gets one email.`)) return;
-    const r = await rpc("ce_send_all"); toast(`${r.sent} decision(s) sent`); go("status");
+    return previewSend("decision", unsent.map((r) => r.decision_id), () => go("status"));
   }));
   $$("[data-kpi]", pane).forEach((b) => b.addEventListener("click", () => {
     // New papers usually aren't "mine" yet, so show them from all papers.
@@ -745,6 +743,61 @@ async function assign(pane) {
   });
 }
 
+// ───────────── Preview emails to authors before sending (organizers) ─────────────
+// kind: "decision" or "schedule". ids: decision ids. Shows each email; untick or edit, then send.
+async function previewSend(kind, ids, done) {
+  if (!ids.length) return toast("Nothing to send");
+  const what = kind === "schedule" ? "presentation details" : "decision";
+  const d = Object.assign(document.createElement("dialog"), { innerHTML: `<div class="dlg-body"><p class="loading">Loading the emails…</p></div>
+    <div class="dlg-foot"><button type="button" class="btn btn-ghost" data-x>Cancel</button><button type="button" class="btn btn-dark" data-go disabled>Send</button></div>` });
+  document.body.append(d); d.showModal();
+  const close = () => { d.close(); d.remove(); };
+  d.addEventListener("close", () => d.remove());
+  d.querySelector("[data-x]").addEventListener("click", close);
+  const body = d.querySelector(".dlg-body"), goBtn = d.querySelector("[data-go]");
+  let list;
+  try { list = await rpc("preview_author_emails", { p_kind: kind, p_ids: ids }); }
+  catch (err) { body.innerHTML = `<div class="alert alert-warn">${esc(err.message || "Could not load the emails.")}</div>`; return; }
+  const sendable = list.filter((x) => x.ok && x.emails.length);
+  body.innerHTML = `<h2 style="font-size:1.3rem;margin:0 0 4px">Check the ${what} email${list.length > 1 ? "s" : ""}</h2>
+    <p class="muted" style="margin:0 0 12px">Untick any you don't want to send. You can edit the text.</p>
+    ${sendable.length > 1 ? `<label class="check" style="margin-bottom:10px"><input type="checkbox" data-all checked> All</label>` : ""}
+    ${list.map((x, i) => {
+      const can = x.ok && x.emails.length;
+      return `<div class="panel" style="margin:0 0 12px" data-i="${i}">
+        <label class="check"><input type="checkbox" data-pick="${i}" ${can ? "checked" : "disabled"}> <strong>${esc(x.ref || "")}</strong>&nbsp;${esc(x.title || "")}</label>
+        ${can ? x.emails.map((m, j) => `<div style="margin-top:10px">
+          <p class="muted" style="margin:0 0 6px;font-size:.88rem">To: ${esc(m.to)}</p>
+          <div class="field" style="margin:0 0 8px"><label for="pv-s-${i}-${j}">Subject</label><input type="text" id="pv-s-${i}-${j}" value="${esc(m.subject)}"></div>
+          <div class="field" style="margin:0"><label for="pv-b-${i}-${j}">Email</label><textarea id="pv-b-${i}-${j}" style="min-height:220px">${esc(m.body)}</textarea></div></div>`).join("")
+        : `<p class="muted" style="margin:6px 0 0">${esc(x.error || "Nothing to send for this paper.")}</p>`}</div>`;
+    }).join("")}`;
+  const picks = () => $$("[data-pick]:checked", body).map((c) => +c.dataset.pick);
+  const sync = () => {
+    const n = picks().length;
+    goBtn.disabled = !n; goBtn.textContent = n ? `Send ${n} email${n > 1 ? "s" : ""}` : "Send";
+    $$("[data-i]", body).forEach((p) => { p.style.opacity = $(`[data-pick="${p.dataset.i}"]`, p).checked ? "" : ".55"; });
+    const all = $("[data-all]", body); if (all) all.checked = n === sendable.length;
+  };
+  body.addEventListener("change", (e) => {
+    if (e.target.matches("[data-all]")) $$("[data-pick]:not(:disabled)", body).forEach((c) => { c.checked = e.target.checked; });
+    sync();
+  });
+  sync();
+  goBtn.addEventListener("click", guard(async () => {
+    const items = picks().map((i) => ({ id: list[i].id, emails: list[i].emails.map((m, j) => ({ kind: m.kind, subject: $(`#pv-s-${i}-${j}`, body).value, body: $(`#pv-b-${i}-${j}`, body).value })) }));
+    if (items.some((x) => x.emails.some((m) => !m.subject.trim() || !m.body.trim()))) return toast("An email has an empty subject or text", true);
+    goBtn.disabled = true; goBtn.textContent = "Sending…";
+    try {
+      const r = await rpc("send_author_emails", { p_kind: kind, p_items: items });
+      close();
+      toast(`${r.sent} ${what} email${r.sent === 1 ? "" : "s"} sent`);
+      if (r.failed?.length) alertList("These were not sent:", r.failed.map((f) => `${list.find((x) => x.id === f.id)?.ref || f.id}: ${f.error}`));
+      done();
+    } finally { if (d.open) sync(); }
+  }));
+}
+
 // ───────────── Presentation schedule (organizer only) ─────────────
 async function schedule(pane) {
   const list = (await rpc("schedule_queue")).filter((x) => x.response !== "declined");
@@ -774,8 +827,7 @@ async function schedule(pane) {
     const t = e.target.closest("#sc-send,[data-slot]"); if (!t) return;
     e.preventDefault();
     if (t.id === "sc-send") {
-      if (!confirm(`Send the presentation details to ${ready.length} author(s)?`)) return;
-      const r = await rpc("ce_send_schedules"); toast(`${r.sent} presentation detail email(s) sent`); return go("schedule");
+      return previewSend("schedule", ready.map((x) => x.decision_id), () => go("schedule"));
     }
     const id = t.dataset.slot, v = (k) => $(`#slot-${k}-${id}`)?.value || null;
     if (!v("day")) return toast("Choose the presentation day", true);
@@ -900,12 +952,10 @@ async function approvals(pane) {
     if (t.dataset.pdf) return pdfOf(byId[t.dataset.pdf].packet);
     if (t.dataset.att) return openAttachment(byId[t.dataset.att].packet.attachment_path);
     if (t.dataset.send) {
-      if (!confirm("Send this decision to the author now? One email will be sent.")) return;
-      await rpc("ce_send_decision", { p_decision: t.dataset.send }); toast("Decision sent to the author"); return go("approvals");
+      return previewSend("decision", [t.dataset.send], () => go("approvals"));
     }
     if (t.id === "ce-all") {
-      if (!confirm(`Send ${unreleased.length} decision(s) to the authors now? Each author gets one email.`)) return;
-      const r = await rpc("ce_send_all"); toast(`${r.sent} decision(s) sent`); return go("approvals");
+      return previewSend("decision", unreleased.map((x) => x.decision_id), () => go("approvals"));
     }
     e.preventDefault();
     const f = t.closest(".ce-form"), id = f.dataset.id, x = byId[id];
