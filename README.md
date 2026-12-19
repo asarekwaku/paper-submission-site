@@ -24,7 +24,7 @@ There is no build step. The site is plain HTML and JavaScript modules, so you ca
 - editing until the deadline, withdrawal, clarification responses, and confirming or declining an acceptance.
 
 **Staff workspace** (`/staff/`), with access by role:
-- **Administrator:** sees all submissions with search and filters, downloads a filtered ZIP of PDFs, exports CSV, assigns and reassigns reviewers, records screening, requests clarifications, promotes waitlisted abstracts and manages the team and reviewer pools. Two-step verification is required.
+- **Administrator:** sees all submissions with search and filters, downloads a filtered ZIP of PDFs, exports CSV, assigns and reassigns reviewers, records screening, requests clarifications, promotes waitlisted abstracts and manages staff and reviewer pools. Two-step verification is required.
 - **Reviewer:** sees only assigned abstracts, scores five criteria from 1 to 5, proposes an outcome with an author message and confidential notes, declares conflicts, and sends the decision once it is approved.
 - **Chief Editor:** approves the exact decision or returns it with required changes. The Chief Editor and the reviewer on an abstract must be different people.
 - **Communications editor:** edits event settings and dates, page text (draft and publish), speakers, program sessions, milestones and tracks, and uploads the topics PDF and speaker photos.
@@ -85,7 +85,7 @@ In the Supabase SQL Editor, run:
 ```sql
 insert into staff_invites (email, role, display_name) values ('your.name@umd.edu', 'admin', 'Your Full Name');
 ```
-Then sign in at `/staff/` with that address and set up two-step verification. Add everyone else under **Team & reviewer pools**. Tick the track boxes next to each reviewer to put them in that track's pool.
+Then sign in at `/staff/` with that address and set up two-step verification. Add everyone else under **Staff**. Tick the track boxes next to each reviewer to put them in that track's pool.
 
 ### 5. Notification emails (optional but recommended)
 Submissions, assignments, approvals and decisions add messages to the `notifications` table. To deliver them:

@@ -113,7 +113,7 @@ const TABS = [
   ["schedule", "Presentation schedule", asOrg],
   ["feedback", "Feedback", asOrg],
   ["content", "Website content", asOrg],
-  ["team", "Team & reviewer pools", asOrg],
+  ["team", "Staff", asOrg],
 ];
 
 function shell(main, s) {
@@ -721,7 +721,7 @@ async function assign(pane) {
     <div class="kpis">${[["open", open.length, "Not assigned", "color:var(--danger)"], ["assigned", papers.length - open.length, "Assigned"],
       ["all", papers.length, "All papers"], ["reviewers", reviewers.length, "Reviewers"]]
       .map(([k, n, l, css]) => `<button type="button" class="kpi" data-v="${k}" aria-pressed="${assignView === k}"><b${css ? ` style="${css}"` : ""}>${n}</b><span>${l}</span></button>`).join("")}</div>
-    ${reviewers.length ? "" : `<div class="alert alert-warn">No reviewers yet. An organizer adds them under Team &amp; reviewer pools.</div>`}
+    ${reviewers.length ? "" : `<div class="alert alert-warn">No reviewers yet. An organizer adds them under Staff.</div>`}
     ${assignView === "reviewers" ? `<div class="table-wrap"><table class="data"><thead><tr><th>Reviewer</th><th>Open papers</th></tr></thead><tbody>
       ${[...reviewers].sort((a, b) => b.open - a.open).map((u) => `<tr><td>${esc(u.name)}</td><td>${u.open}</td></tr>`).join("")
         || `<tr><td colspan="2" class="empty">No reviewers yet.</td></tr>`}</tbody></table></div>` : `<div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Current reviewer</th><th>Status</th><th>Assign to</th></tr></thead><tbody>
@@ -1217,12 +1217,12 @@ function emailsForm(rows, st) {
   });
 }
 
-// ───────────── Team & pools (admin) ─────────────
+// ───────────── Staff (admin) ─────────────
 const ROLE_LABEL = { admin: "Administrator", chief_editor: "Chief Editor", reviewer: "Reviewer", comms_editor: "Communications editor" };
 async function team(pane) {
   const d = await rpc("admin_staff");
-  pane.innerHTML = `<div id="team"><h1 style="font-size:1.9rem">Team & reviewer pools</h1>
-    <form class="panel" id="inv"><h3>Add a team member</h3>
+  pane.innerHTML = `<div id="team"><h1 style="font-size:1.9rem">Staff</h1>
+    <form class="panel" id="inv"><h3>Add staff</h3>
       <p class="muted" style="font-size:.9rem">Invite-only. They sign in with this email.</p>
       <div class="toolbar"><input type="email" id="inv-email" placeholder="name@umd.edu" required aria-label="Email" style="min-width:240px">
         <select id="inv-role" aria-label="Role">${Object.entries(ROLE_LABEL).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select>
