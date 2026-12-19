@@ -390,7 +390,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--focus); outline:
 .status[data-s="Withdrawn"] { background: #f2f2f2; color: #6b6b6b; text-decoration: line-through; }
 
 .receipt { border: 1px solid var(--line); border-top: 3px solid var(--blue); padding: 22px 24px; background: #fff; }
-.receipt::before { content: "Submission receipt"; display: block; font-weight: 600; font-size: .9rem; color: var(--blue); margin-bottom: 12px; }
+.receipt::before { content: "Submission acknowledgement"; display: block; font-weight: 600; font-size: .9rem; color: var(--blue); margin-bottom: 12px; }
 .receipt dl { display: grid; grid-template-columns: 150px 1fr; gap: 8px 16px; margin: 0; }
 .receipt dt { color: var(--muted); font-size: .9rem; }
 .receipt dd { margin: 0; font-weight: 500; }
