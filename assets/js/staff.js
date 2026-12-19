@@ -313,10 +313,10 @@ async function detail(r, reviewers, isAdmin, refresh) {
       <div><span class="eyebrow">${esc(r.ref)} · ${esc(r.owner_email || "")}</span><h2 style="font-size:1.4rem;margin:0">${esc(r.title)}</h2></div>
       <span class="${stageCls || "state-pill"}">${esc(stage)}</span></div>
     ${stageNote ? `<p class="muted" style="font-size:.9rem;margin:4px 0 0">${esc(stageNote)}</p>` : ""}
-    <p class="muted" style="font-size:.9rem">Reviewer: <strong>${esc(r.reviewer || "unassigned")}</strong>${r.due_date ? ` · due ${esc(r.due_date)}` : ""} · Version ${r.version} · ${esc(trackName(PUB.tracks, r.track_id))}</p>
+    <p class="muted" style="font-size:.9rem">Reviewer${(r.reviewer || "").includes(", ") ? "s" : ""}: <strong>${esc(r.reviewer || "unassigned")}</strong>${r.due_date ? ` · due ${esc(r.due_date)}` : ""} · Version ${r.version} · ${esc(trackName(PUB.tracks, r.track_id))}</p>
     ${p ? `${packetHtml(p)}<div class="toolbar" style="margin-top:12px"><button class="btn btn-ghost btn-sm" id="d-pdf">Download PDF</button>${p.attachment_path ? `<button class="btn btn-ghost btn-sm" id="d-att">Open author's attached PDF</button>` : ""}</div>` : `<p class="muted">Abstract text is available to administrators.</p>`}
     ${r.status === "submitted" ? `
-    <p class="muted" style="font-size:.9rem">To assign or reassign a reviewer, use the <strong>Assign papers</strong> tab.</p>
+    <p class="muted" style="font-size:.9rem">To add or remove reviewers, use the <strong>Assign papers</strong> tab.</p>
     ${isAdmin ? `<div class="panel"><h3>Initial screening</h3>
       <form id="d-scr">
         <label class="check"><input type="checkbox" name="eligible" ${scr.eligible !== false ? "checked" : ""}> Presenter is an eligible student</label>
@@ -386,14 +386,13 @@ function paperStatus(r) {
 }
 const declinedNote = (x) => `${x.by || "Reviewer"} declined${x.note ? `: ${x.note}` : ""}`;
 
-// Where a paper on the Assign papers tab is now.
-function assignStage(p) {
-  if (!p.reviewer_id) return p.declined ? ["Declined by reviewer, reassign", "badge-no", declinedNote(p.declined)] : ["Not assigned", "badge-no"];
-  if (p.decision_state === "approved") return ["Decided, not sent yet", "badge-yes"];
-  if (p.decision_state === "awaiting_ce") return ["Review complete, with Chief Editor", "badge-yes"];
-  if (p.decision_state === "changes_requested") return ["Back with reviewer", ""];
-  if (p.response === "accepted" || p.decision_state === "draft") return ["Accepted by reviewer, under review", ""];
-  return ["Awaiting reviewer's answer", ""];
+// Where one reviewer of a paper on the Assign papers tab is now.
+function assignStage(r) {
+  if (r.decision_state === "approved") return ["Decided, not sent yet", "badge-yes"];
+  if (r.decision_state === "awaiting_ce") return ["Review in, with Chief Editor", "badge-yes"];
+  if (r.decision_state === "changes_requested") return ["Back with reviewer", ""];
+  if (r.response === "accepted" || r.decision_state === "draft") return ["Accepted, reviewing", ""];
+  return ["Awaiting answer", ""];
 }
 
 let statusView = null, statusFilter = "";
@@ -712,36 +711,46 @@ function slotForm(x) {
 let assignView = "open";
 async function assign(pane) {
   const { papers, reviewers } = await rpc("assign_queue");
-  const open = papers.filter((p) => !p.reviewer_id);
+  const open = papers.filter((p) => !p.reviewers.length);
   count("assign", open.length);
-  const list = assignView === "all" ? papers : assignView === "assigned" ? papers.filter((p) => p.reviewer_id) : open;
-  const opts = (p) => `<option value="">Choose a reviewer…</option>${reviewers.map((u) => `<option value="${u.id}" ${u.id === p.reviewer_id ? "selected" : ""}>${esc(u.name)} (${u.open} open)</option>`).join("")}`;
+  const list = assignView === "all" ? papers : assignView === "assigned" ? papers.filter((p) => p.reviewers.length) : open;
+  const opts = (p) => `<option value="">Choose a reviewer…</option>${reviewers.filter((u) => !p.reviewers.some((r) => r.reviewer_id === u.id))
+    .map((u) => `<option value="${u.id}">${esc(u.name)} (${u.open} open)</option>`).join("")}`;
+  const who = (p) => p.reviewers.length ? p.reviewers.map((r) => { const [l, c] = assignStage(r); return `<div class="rev-line">${esc(r.name)}
+      ${p.decided ? "" : `<button type="button" class="btn btn-ghost btn-sm" data-rm="${r.assignment_id}" aria-label="Remove ${esc(r.name)} from ${esc(p.ref)}" title="Remove">✕</button>`}
+      <br><small class="${c || "muted"}">${esc(l)}</small>${r.due_date ? ` <small class="muted">· due ${esc(r.due_date)}</small>` : ""}</div>`; }).join("")
+    : p.declined ? `<span class="badge-no">Declined, reassign</span><br><small class="muted">${esc(declinedNote(p.declined))}</small>` : `<span class="badge-no">Not assigned</span>`;
   pane.innerHTML = `<h1 style="font-size:1.9rem">Assign papers</h1>
-    <p class="muted">Pick a reviewer for each paper. You can reassign until the decision is sent.</p>
+    <p class="muted">A paper can have one reviewer or more. Add or remove reviewers until the Chief Editor decides.</p>
     <div class="kpis">${[["open", open.length, "Not assigned", "color:var(--danger)"], ["assigned", papers.length - open.length, "Assigned"],
       ["all", papers.length, "All papers"], ["reviewers", reviewers.length, "Reviewers"]]
       .map(([k, n, l, css]) => `<button type="button" class="kpi" data-v="${k}" aria-pressed="${assignView === k}"><b${css ? ` style="${css}"` : ""}>${n}</b><span>${l}</span></button>`).join("")}</div>
     ${reviewers.length ? "" : `<div class="alert alert-warn">No reviewers yet. An organizer adds them under Staff.</div>`}
     ${assignView === "reviewers" ? `<div class="table-wrap"><table class="data"><thead><tr><th>Reviewer</th><th>Open papers</th></tr></thead><tbody>
       ${[...reviewers].sort((a, b) => b.open - a.open).map((u) => `<tr><td>${esc(u.name)}</td><td>${u.open}</td></tr>`).join("")
-        || `<tr><td colspan="2" class="empty">No reviewers yet.</td></tr>`}</tbody></table></div>` : `<div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Current reviewer</th><th>Status</th><th>Assign to</th></tr></thead><tbody>
+        || `<tr><td colspan="2" class="empty">No reviewers yet.</td></tr>`}</tbody></table></div>` : `<div class="table-wrap"><table class="data"><thead><tr><th>ID</th><th>Title</th><th>Track</th><th>Reviewers</th><th>Add a reviewer</th></tr></thead><tbody>
     ${list.map((p) => `<tr><td class="mono">${esc(p.ref || "—")}</td><td>${esc(p.title || "")}</td>
       <td>${p.track_id ? `<span class="chip ${trackClass(p.track_id)}"><span class="dot"></span>T${p.track_id}</span>` : "—"}</td>
-      <td>${p.reviewer ? `${esc(p.reviewer)}${p.due_date ? `<br><small class="muted">due ${esc(p.due_date)}</small>` : ""}` : `<span class="muted">—</span>`}</td>
-      <td>${(([l, c, n]) => `<span class="${c}">${esc(l)}</span>${n ? `<br><small class="muted">${esc(n)}</small>` : ""}`)(assignStage(p))}</td>
-      <td><div class="toolbar" style="margin:0;flex-wrap:nowrap"><select id="as-${p.id}" aria-label="Reviewer for ${esc(p.ref)}">${opts(p)}</select>
-        <button class="btn btn-dark btn-sm" data-assign="${p.id}">${p.reviewer_id ? "Reassign" : "Assign"}</button></div></td></tr>`).join("")
-      || `<tr><td colspan="6" class="empty">${assignView === "open" ? "Every paper has a reviewer." : "No papers here."}</td></tr>`}</tbody></table></div>`}`;
+      <td>${who(p)}</td>
+      <td>${p.decided ? `<span class="badge-yes">Decided</span>` : `<div class="toolbar" style="margin:0;flex-wrap:nowrap"><select id="as-${p.id}" aria-label="Reviewer for ${esc(p.ref)}">${opts(p)}</select>
+        <button class="btn btn-dark btn-sm" data-assign="${p.id}">${p.reviewers.length ? "Add" : "Assign"}</button></div>`}</td></tr>`).join("")
+      || `<tr><td colspan="5" class="empty">${assignView === "open" ? "Every paper has a reviewer." : "No papers here."}</td></tr>`}</tbody></table></div>`}`;
   pane.onclick = guard(async (e) => {
     const v = e.target.closest("[data-v]"); if (v) { assignView = v.dataset.v; return go("assign"); }
+    const rm = e.target.closest("[data-rm]");
+    if (rm) {
+      const p = papers.find((x) => x.reviewers.some((r) => r.assignment_id === rm.dataset.rm)), r = p.reviewers.find((x) => x.assignment_id === rm.dataset.rm);
+      if (!confirm(`Remove ${r.name} from ${p.ref}? Their review in progress will be closed.`)) return;
+      rm.disabled = true;
+      await rpc("admin_remove_reviewer", { p_assignment: r.assignment_id });
+      toast(`${r.name} removed from ${p.ref}`); return go("assign");
+    }
     const b = e.target.closest("[data-assign]"); if (!b) return;
     const id = b.dataset.assign, rev = $(`#as-${id}`).value, p = papers.find((x) => x.id === id);
     if (!rev) return toast("Choose a reviewer", true);
-    if (rev === p.reviewer_id) return toast("That reviewer already has this paper");
-    if (p.reviewer_id && !confirm(`Reassign ${p.ref} from ${p.reviewer}? Their review in progress will be closed.`)) return;
     b.disabled = true;
-    await rpc("admin_assign", { p_sub: id, p_reviewer: rev });
-    toast(`${p.ref} assigned`); go("assign");
+    await rpc("admin_add_reviewer", { p_sub: id, p_reviewer: rev });
+    toast(`${p.ref}: ${reviewers.find((u) => u.id === rev)?.name || "reviewer"} added`); go("assign");
   });
 }
 
@@ -911,7 +920,14 @@ async function approvals(pane) {
       ${x.review?.confidential_notes ? `<p style="margin-top:12px"><strong>Confidential comments to you:</strong></p>${paras(x.review.confidential_notes)}` : ""}
       ${x.decline_rationale ? `<p style="margin-top:12px"><strong>Decline rationale:</strong></p>${paras(x.decline_rationale)}` : ""}
       ${x.screening?.outcome === "flagged" ? `<div class="alert alert-warn" style="margin-top:10px">Screening flag: ${esc(x.screening.reason || "")}</div>` : ""}</div>
+    ${otherReviews(x)}
     ${historyHtml(x.history, { forCe: true })}</div>`;
+  const otherReviews = (x) => (x.other_reviews || []).map((o) => `<div class="panel"><h3>Other reviewer: ${esc(o.reviewer || "—")}${o.submitted
+      ? ` <span class="${isAcc(o.outcome) ? "badge-yes" : "badge-no"}">${esc(OUTCOME[o.outcome] || "—")}</span>` : ""}</h3>
+      ${o.submitted ? `<div class="preview" style="padding:16px">${paras(o.comments || "")}</div>
+        ${o.notes ? `<p style="margin-top:12px"><strong>Confidential comments to you:</strong></p>${paras(o.notes)}` : ""}`
+        : `<p class="muted" style="margin:0">${o.response === "accepted" ? "Still reviewing." : "Hasn't answered the assignment yet."}</p>`}</div>`).join("");
+  const pending = (x) => (x.other_reviews || []).filter((o) => !o.submitted).length;
   const paper = (x) => `<div>${packetHtml(x.packet)}
     <div class="toolbar" style="margin-top:12px"><button type="button" class="btn btn-ghost btn-sm" data-pdf="${x.decision_id}">Download abstract PDF</button>
       ${x.packet.attachment_path ? `<button type="button" class="btn btn-ghost btn-sm" data-att="${x.decision_id}">Open the author's paper (PDF)</button>` : ""}</div></div>`;
@@ -928,6 +944,7 @@ async function approvals(pane) {
     ${waiting.length ? waiting.map((x) => `<div class="panel">${head(x)}
       <div class="split" style="margin-top:12px">${paper(x)}${reviewBlock(x)}</div>
       ${x.own_assignment ? `<div class="alert alert-warn">You are the assigned reviewer on this abstract, so another Chief Editor must decide it.</div>` : `
+      ${pending(x) ? `<div class="alert alert-warn">${pending(x)} other reviewer${pending(x) > 1 ? "s haven't" : " hasn't"} submitted yet. If you decide now, their review is closed.</div>` : ""}
       <form class="ce-form" data-id="${x.decision_id}">
         <div class="field"><label for="ce-${x.decision_id}">Your feedback / notes</label>
           <span class="hint">Required if you send feedback or change the recommendation.</span>

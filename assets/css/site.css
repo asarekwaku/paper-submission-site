@@ -506,3 +506,8 @@ table.ce-decided tr.ce-detail > td { background: var(--panel); padding: 16px; }
 tr[aria-expanded="true"] .ce-caret::before { content: "▾"; }
 .ce-title { display: block; max-width: 340px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 1.1em; }
 @media (max-width: 700px) { .ce-title { max-width: 42vw; } }
+
+/* Assign papers: one line per reviewer */
+.rev-line { padding: 4px 0; }
+.rev-line + .rev-line { border-top: 1px solid var(--line, #e5e5e5); }
+.rev-line [data-rm] { padding: 0 6px; min-height: 0; line-height: 1.4; margin-left: 4px; }
