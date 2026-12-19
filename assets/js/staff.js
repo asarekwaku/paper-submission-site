@@ -708,7 +708,7 @@ function slotForm(x) {
 
 // ───────────── Assign papers (Chief Editors and organizers) ─────────────
 // Which list the Assign papers tiles show: open, assigned, all or reviewers.
-let assignView = "open";
+let assignView = "all";
 async function assign(pane) {
   const { papers, reviewers } = await rpc("assign_queue");
   const open = papers.filter((p) => !p.reviewers.length);
@@ -721,7 +721,7 @@ async function assign(pane) {
       <br><small class="${c || "muted"}">${esc(l)}</small>${r.due_date ? ` <small class="muted">· due ${esc(r.due_date)}</small>` : ""}</div>`; }).join("")
     : p.declined ? `<span class="badge-no">Declined, reassign</span><br><small class="muted">${esc(declinedNote(p.declined))}</small>` : `<span class="badge-no">Not assigned</span>`;
   pane.innerHTML = `<h1 style="font-size:1.9rem">Assign papers</h1>
-    <p class="muted">A paper can have one reviewer or more. Add or remove reviewers until the Chief Editor decides.</p>
+    <p class="muted">Each paper can have two or more reviewers. Use <strong>Add reviewer</strong> on any paper, or ✕ to remove one.</p>
     <div class="kpis">${[["open", open.length, "Not assigned", "color:var(--danger)"], ["assigned", papers.length - open.length, "Assigned"],
       ["all", papers.length, "All papers"], ["reviewers", reviewers.length, "Reviewers"]]
       .map(([k, n, l, css]) => `<button type="button" class="kpi" data-v="${k}" aria-pressed="${assignView === k}"><b${css ? ` style="${css}"` : ""}>${n}</b><span>${l}</span></button>`).join("")}</div>
@@ -733,7 +733,7 @@ async function assign(pane) {
       <td>${p.track_id ? `<span class="chip ${trackClass(p.track_id)}"><span class="dot"></span>T${p.track_id}</span>` : "—"}</td>
       <td>${who(p)}</td>
       <td>${p.decided ? `<span class="badge-yes">Decided</span>` : `<div class="toolbar" style="margin:0;flex-wrap:nowrap"><select id="as-${p.id}" aria-label="Reviewer for ${esc(p.ref)}">${opts(p)}</select>
-        <button class="btn btn-dark btn-sm" data-assign="${p.id}">${p.reviewers.length ? "Add" : "Assign"}</button></div>`}</td></tr>`).join("")
+        <button class="btn btn-dark btn-sm" data-assign="${p.id}">Add reviewer</button></div>`}</td></tr>`).join("")
       || `<tr><td colspan="5" class="empty">${assignView === "open" ? "Every paper has a reviewer." : "No papers here."}</td></tr>`}</tbody></table></div>`}`;
   pane.onclick = guard(async (e) => {
     const v = e.target.closest("[data-v]"); if (v) { assignView = v.dataset.v; return go("assign"); }
