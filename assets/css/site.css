@@ -450,6 +450,13 @@ button.kpi:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px;
 .scores { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
 @media (max-width: 700px) { .scores { grid-template-columns: 1fr 1fr; } }
 .score-field label { font-size: .82rem; }
+.fb-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.fb-card { display: flex; flex-direction: column; align-items: flex-start; font: inherit; text-align: left; color: inherit; cursor: pointer; padding: 20px 22px; }
+.fb-card h3 { margin: 0 0 2px; font-size: 1.2rem; }
+.fb-card b { font-family: var(--serif); font-weight: 600; font-size: 2rem; line-height: 1.1; color: var(--blue); margin-top: 14px; }
+.fb-card > span:last-child { font-size: .85rem; color: var(--muted); }
+.fb-card:hover { border-color: var(--blue); }
+.fb-card[aria-pressed="true"] { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
 .panel { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 20px 22px; margin-bottom: 16px; }
 .panel h3 { font-size: 1.12rem; }
 .split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
