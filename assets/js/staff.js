@@ -806,6 +806,22 @@ async function previewSend(kind, ids, done) {
 }
 
 // ───────────── Presentation schedule (organizer only) ─────────────
+// Other papers already in the same room at an overlapping time on that day.
+// Two posters only clash when they also share the zone and poster number.
+function slotClashes(list, me, slot) {
+  const norm = (t) => String(t || "").trim().toLowerCase(), mins = (t) => { const [h, m] = hhmm(t).split(":").map(Number); return h * 60 + m; };
+  if (!slot.day || !slot.start || !norm(slot.room)) return [];
+  const s1 = mins(slot.start), e1 = slot.end ? mins(slot.end) : s1 + 1;
+  return list.filter((o) => {
+    if (o.decision_id === me.decision_id || o.pres_day !== slot.day || !o.pres_start || norm(o.pres_room) !== norm(slot.room)) return false;
+    const s2 = mins(o.pres_start), e2 = o.pres_end ? mins(o.pres_end) : s2 + 1;
+    if (!(s1 < e2 && s2 < e1)) return false;
+    if (me.outcome === "accepted_poster" && o.outcome === "accepted_poster")
+      return !!norm(slot.pno) && norm(o.poster_number) === norm(slot.pno) && norm(o.pres_zone) === norm(slot.zone);
+    return true;
+  }).map((o) => `${o.ref} (${OUTCOME[o.outcome] || o.outcome}), ${ampm(hhmm(o.pres_start))}${o.pres_end ? `–${ampm(hhmm(o.pres_end))}` : ""}${o.outcome === "accepted_poster" && o.poster_number ? `, zone ${o.pres_zone || "—"} poster ${o.poster_number}` : ""}: ${o.title || ""}`);
+}
+
 async function schedule(pane) {
   const list = (await rpc("schedule_queue")).filter((x) => x.response !== "declined");
   const ready = list.filter((x) => x.pres_day && !x.schedule_sent_at);
@@ -838,7 +854,14 @@ async function schedule(pane) {
     }
     const id = t.dataset.slot, v = (k) => $(`#slot-${k}-${id}`)?.value || null;
     if (!v("day")) return toast("Choose the presentation day", true);
-    await rpc("set_presentation_slot", { p_decision: id, p_day: v("day"), p_start: v("start"), p_end: v("end"), p_room: v("room"), p_zone: v("zone"), p_poster_no: v("pno"), p_session: v("session") });
+    const me = list.find((x) => x.decision_id === id), taken = slotClashes(list, me, { day: v("day"), start: v("start"), end: v("end"), room: v("room"), zone: v("zone"), pno: v("pno") });
+    if (taken.length) return alertList(`Already assigned. ${v("room").trim()} is taken at that time by:`, taken);
+    try {
+      await rpc("set_presentation_slot", { p_decision: id, p_day: v("day"), p_start: v("start"), p_end: v("end"), p_room: v("room"), p_zone: v("zone"), p_poster_no: v("pno"), p_session: v("session") });
+    } catch (err) {
+      if (/^Already assigned/.test(err.message || "")) return alertList("Already assigned", [err.message.replace(/^Already assigned:\s*/, "")]);
+      throw err;
+    }
     toast("Saved. Use \"Send presentation details\" to email the author."); go("schedule");
   });
 }
