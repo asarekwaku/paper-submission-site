@@ -3,6 +3,7 @@
 // call again, so hiding a tab is a convenience, not the security boundary.
 import { header, db, loadPublic, esc, paras, fmtET, fmtCutoff, fmtDay, url, toast, trackName, trackClass, wordCount, authorsHtml, presentersOf, presenterUntagged, personName } from "./site.js";
 import { requireSession, signOut } from "./auth.js";
+import { bubbles, enterSends } from "./chat.js";
 import { abstractPdf, pdfName, downloadAbstract } from "./pdf.js";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -23,7 +24,7 @@ const historyHtml = (h, { forCe = false } = {}) => (h || []).length ? `<div clas
 const STATE = { queue: "Track queue", assigned: "Assigned", awaiting_ce: "Awaiting Chief Editor", changes_requested: "Feedback sent to reviewer", approved: "Decided (not sent yet)", sent: "Sent", none: "—" };
 const STATUS = { undergraduate: "Undergraduate", masters: "Master's", doctoral: "Doctoral" };
 
-let C, PUB, ME, UID, roles = new Set(), active;
+let C, PUB, ME, UID, roles = new Set(), active, openChat;
 const rpc = async (name, args) => { const { data, error } = await C.rpc(name, args); if (error) throw new Error(error.message); return data; };
 const guard = (fn) => async (...a) => { try { return await fn(...a); } catch (e) { toast(e.message, true); } };
 
@@ -105,6 +106,7 @@ function viewAs() {
 const asOrg = () => viewAs() === "organizer" && roles.has("admin") && ME.admin_ok;
 const TABS = [
   ["new", "New submissions", asOrg],
+  ["questions", "Questions", asOrg],
   ["reviews", "Reviews", () => roles.has("reviewer") && viewAs() !== "chief_editor"],
   ["status", "Paper status", () => ["reviewer", "chief_editor"].some((r) => roles.has(r)) || asOrg()],
   ["authors", "Authors Database", asOrg],
@@ -131,7 +133,9 @@ function shell(main, s) {
   $$(".staff-nav button[data-tab]").forEach((b) => b.addEventListener("click", () => go(b.dataset.tab)));
   if (roles.has("admin") && !ME.admin_ok) toast("Admin tools need two-step verification. Sign in again to enable them.");
   const wanted = new URLSearchParams(location.search).get("tab");
+  openChat = new URLSearchParams(location.search).get("q");
   go(tabs.some(([k]) => k === wanted) ? wanted : tabs[0]?.[0]);
+  if (asOrg()) rpc("admin_chats").then((r) => count("questions", r.filter((x) => x.waiting).length)).catch(() => {});
   if (asOrg()) rpc("admin_submissions").then((r) => count("new", r.filter((x) => isNew(x)).length)).catch(() => {});
   if (asOrg()) Promise.all([rpc("status_board"), rpc("schedule_queue")]).then(([b, q]) => count("feedback",
     b.filter((r) => r.status !== "withdrawn" && r.ce_done && r.decision_id && !r.sent_at).length
@@ -147,7 +151,7 @@ async function go(tab) {
   const pane = $("#pane");
   pane.onclick = null;
   pane.innerHTML = `<p class="loading">Loading…</p>`;
-  ({ new: newSubs, status, authors, reviews, assign, approvals, schedule, feedback, content, team })[tab]?.(pane).catch((e) => (pane.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`));
+  ({ new: newSubs, questions, status, authors, reviews, assign, approvals, schedule, feedback, content, team })[tab]?.(pane).catch((e) => (pane.innerHTML = `<div class="alert alert-error">${esc(e.message)}</div>`));
 }
 const count = (k, n) => { const el = $(`[data-count="${k}"]`); if (el) { el.hidden = !n; el.textContent = n; } };
 
@@ -267,6 +271,64 @@ async function newSubs(pane) {
   $("#nw-tb").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr) open(tr.dataset.id); });
   $("#nw-tb").addEventListener("keydown", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr && e.key === "Enter") open(tr.dataset.id); });
   $("#det-close").addEventListener("click", () => $("#det").close());
+}
+
+// ───────────── Questions (organizers): the authors' chat ─────────────
+async function questions(pane) {
+  let list = [], cur = openChat, chat = null, drawn = "", timer;
+  openChat = null;
+  pane.innerHTML = `<h1 style="font-size:1.9rem">Questions</h1>
+    <p class="muted">Questions from authors. They get your answer by email too.</p>
+    <div class="qs"><div class="qs-list" id="q-list"></div><div class="panel qs-chat" id="q-chat"></div></div>`;
+  const el = $("#q-chat");
+  const drawList = () => {
+    count("questions", list.filter((x) => x.waiting).length);
+    $("#q-list").innerHTML = list.map((x) => `<button type="button" data-id="${x.id}" aria-pressed="${x.id === cur}">
+      <strong>${esc(x.name || x.email)}</strong>${x.waiting ? ` <span class="chip chip-new">New</span>` : ""}
+      <span class="qs-last">${esc(x.last)}</span><small>${esc(fmtET(x.last_at))}</small></button>`).join("") || `<p class="empty">No questions yet.</p>`;
+  };
+  // Redraws only the messages, so an answer being typed is never lost.
+  const drawChat = () => {
+    if (!chat) return (el.innerHTML = `<p class="empty">${list.length ? "Choose a question to read it." : "Questions will show here."}</p>`);
+    if (el.dataset.id !== chat.id) {
+      el.dataset.id = chat.id; drawn = "";
+      el.innerHTML = `<h3 style="margin:0">${esc(chat.name || chat.email)}</h3>
+        <p class="muted" style="font-size:.88rem;margin:2px 0 12px"><a href="mailto:${esc(chat.email)}">${esc(chat.email)}</a>${chat.papers.map((p) => `<br><span class="mono">${esc(p.ref)}</span> ${esc(p.title)}`).join("")}</p>
+        <div class="chat-log" role="log" tabindex="0" aria-label="Messages"></div>
+        <form><textarea rows="3" maxlength="4000" aria-label="Your answer" placeholder="Type your answer"></textarea>
+          <div class="toolbar" style="margin:10px 0 0"><button class="btn btn-primary btn-sm">Send answer</button><button type="button" class="btn-link" id="q-done">No reply needed</button></div></form>`;
+      const f = $("form", el), box = $("textarea", f), btn = $("button", f);
+      enterSends(box);
+      f.addEventListener("submit", guard(async (e) => {
+        e.preventDefault();
+        const body = box.value.trim(), id = chat.id;
+        if (!body || btn.disabled) return;
+        btn.disabled = true;
+        try { const r = await rpc("admin_chat_reply", { p_thread: id, p_body: body }); box.value = ""; if (cur === id) chat = r; toast("Answer sent"); }
+        finally { btn.disabled = false; }
+        await load();
+      }));
+      $("#q-done", el).addEventListener("click", guard(async () => { await rpc("admin_chat_handled", { p_thread: chat.id }); await load(); }));
+    }
+    $("#q-done", el).hidden = !chat.waiting;
+    const key = chat.messages.map((m) => m.id).join();
+    if (key !== drawn) { drawn = key; const log = $(".chat-log", el); log.innerHTML = bubbles(chat.messages, "staff"); log.scrollTop = log.scrollHeight; }
+  };
+  const load = async () => {
+    clearTimeout(timer);
+    const id = cur;
+    const [l, c] = await Promise.all([rpc("admin_chats"), id ? rpc("admin_chat", { p_thread: id }) : null]);
+    if (!el.isConnected) return;
+    list = l; drawList();
+    if (id === cur) { chat = c; drawChat(); }
+    again();
+  };
+  const again = () => { clearTimeout(timer); timer = setTimeout(() => { if (el.isConnected) document.hidden ? again() : load().catch(again); }, 15000); };
+  $("#q-list").addEventListener("click", guard(async (e) => {
+    const b = e.target.closest("[data-id]"); if (!b) return;
+    cur = b.dataset.id; await load(); el.scrollIntoView({ block: "nearest" }); $("textarea", el)?.focus();
+  }));
+  await load();
 }
 
 // ───────────── Organizer exports (used on Paper status) ─────────────
@@ -1204,6 +1266,8 @@ function emailsForm(rows, st) {
     session: "Traffic Safety I", zone: "B", poster_number: "14", recommendation: "ACCEPT (poster)", final_decision: "ACCEPT (poster)",
     recommendation_note: "(your recommendation was accepted)", ce_decision: "Accept for Poster Presentation", ce_note: "Please expand the comments on the method.",
     decision_message: "Congratulations! Your abstract MATC27-0012, \"Sample abstract title\", has been accepted for Poster Presentation.",
+    author: "Jane Doe", author_email: "jane.doe@example.edu", link: "https://matc2027.com/portal/?chat=1", reason: "It has to come from jane.doe@example.edu.",
+    reply_line: "Reply to this email, or answer here: https://matc2027.com/portal/?chat=1",
     question: "Which data set did you use?", answer: "The 2024 state crash records.",
     built_in: "[automatic text for this email]", built_in_subject: "[automatic subject]" };
   const fill = (t) => t.replace(/\{(\w+)\}/g, (m, k) => (k in sample ? sample[k] : m)).replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();

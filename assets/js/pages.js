@@ -1,6 +1,7 @@
 // Renderers for the public pages.
 import { header, footer, loadPublic, esc, paras, fmtET, fmtCutoff, fmtDay, fmtTime, windowState, countdown,
   url, splitTopics } from "./site.js";
+import { PHONE } from "./defaults.js";
 
 const $ = (s) => document.querySelector(s);
 
@@ -304,6 +305,7 @@ function venue({ settings: s, content }) {
     <aside class="side-panel" aria-labelledby="contact-h">
       <h2 id="contact-h">Contact</h2>
       <dl>
+        <dt>Phone</dt><dd><a href="${PHONE.href}">${PHONE.label}</a></dd>
         <dt>Conference mailbox</dt><dd>${s.mailbox ? `<a href="mailto:${esc(s.mailbox)}">${esc(s.mailbox)}</a>` : "To be announced"}</dd>
         <dt>Accessibility requests</dt><dd>${s.accessibility_contact ? esc(s.accessibility_contact) : "To be announced"}</dd>
       </dl>
@@ -324,11 +326,12 @@ function privacy({ settings: s }) {
       <li><strong>Your email address</strong>, to sign you in and to send sign-in codes and conference notices.</li>
       <li><strong>Your name</strong>, if you sign in with Google or add it yourself. Google sign-in shares only your name, email address and profile picture; we do not receive your password or any other Google data.</li>
       <li><strong>What you submit</strong>: abstract text, authors, affiliations, track, any PDF you upload, and the history of changes.</li>
+      <li><strong>Questions you ask</strong> in the chat, and the organizers' answers.</li>
       <li><strong>Review records</strong>: reviewer notes and decisions about your abstract.</li>
     </ul>
     <p>The site does not use advertising or tracking cookies. Your browser stores a sign-in session so you stay signed in.</p>
     <h2>Who can see it</h2>
-    <p>Your submissions are visible only to you and the organizers who handle them: administrators, the reviewer assigned to your abstract, the Chief Editor and the chair of your track. Reviewer notes stay private to the review team. Titles and presenter names of accepted abstracts appear on the public program only after the committee publishes it.</p>
+    <p>Your questions are visible only to you and the organizers. Your submissions are visible only to you and the organizers who handle them: administrators, the reviewer assigned to your abstract, the Chief Editor and the chair of your track. Reviewer notes stay private to the review team. Titles and presenter names of accepted abstracts appear on the public program only after the committee publishes it.</p>
     <h2>Where it is stored</h2>
     <p>Data is stored by Supabase in the United States. The website is served by Vercel, and email is sent through Resend. We do not sell or share your information with anyone else.</p>
     <h2>How long we keep it</h2>

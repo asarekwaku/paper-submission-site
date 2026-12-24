@@ -112,6 +112,18 @@ The sign-in screens show **Continue with Google** and **Continue with Microsoft*
 
 Some universities block students from approving outside apps; they then see "Need admin approval" and can use a one-time code instead, or the university's IT can approve the app. Staff invites are applied only once a provider confirms the email address (`0006_invites_need_confirmed_email.sql`), so an account that merely claims an invited address never receives the role.
 
+## Author questions (chat)
+Signed-in authors ask questions from the **Ask a question** button. Organizers get each question by email and answer in the staff workspace under **Questions**; the author sees the answer in the chat and by email. The email wording is in **Website content → Emails**.
+
+To let people answer by replying to the email (optional, uses Resend's receiving; no DNS change):
+1. In Resend, **Emails → Receiving → ⋯ → Receiving address** shows the account's `<id>.resend.app` domain.
+2. Deploy the function: `supabase functions deploy chat-inbound --no-verify-jwt`.
+3. In Resend, **Webhooks → Add**: URL `https://<project>.supabase.co/functions/v1/chat-inbound`, event `email.received`. Copy its signing secret.
+4. In Supabase, add Edge Function secrets `RESEND_WEBHOOK_SECRET` (the signing secret) and `RESEND_INBOUND_KEY` (a Resend API key with **Full access**; a sending-only key can't read incoming mail).
+5. Turn it on: `update event_settings set chat_reply_domain = '<id>.resend.app' where id = 1;`. Until then, emails only link to the site.
+
+Replies are accepted only from the address the email was sent to. Automatic replies are ignored.
+
 ## Before launch: committee decisions
 Everything below can be changed in **Website content → Event & dates** without code:
 - event name and dates, Friday opening agenda, Saturday session times, keynotes and rooms;

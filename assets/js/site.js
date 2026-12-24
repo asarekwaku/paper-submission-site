@@ -126,6 +126,7 @@ export function header(active) {
   // even when the sign-in round-trips through Google or Microsoft.
   h.querySelector("[data-portal]").addEventListener("click", (e) => { if (/login=1/.test(e.currentTarget.href)) sessionStorage.setItem("mastc-login", "1"); });
   staffLink(h, active);
+  if (configured && active !== "staff") import("./chat.js").then((m) => m.mountChat({ live: active === "portal" })).catch(() => {});
 }
 
 // The header button reads "Log in" for visitors. Once signed in it becomes
@@ -181,6 +182,7 @@ export function footer(settings = D.SETTINGS) {
         <li><a href="${url("portal/edit.html")}">New submission</a></li>
         <li><a href="${url("portal/index.html")}">My submissions</a></li>
         ${settings.mailbox ? `<li><a href="mailto:${esc(settings.mailbox)}">${esc(settings.mailbox)}</a></li>` : ""}
+        <li><a href="${D.PHONE.href}">${D.PHONE.label}</a></li>
         <li><a href="${url("staff/index.html")}">Organizer sign-in</a></li>
       </ul></div>
     </div>

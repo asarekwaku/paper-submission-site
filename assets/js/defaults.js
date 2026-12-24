@@ -69,3 +69,6 @@ export const SESSIONS = [
 ];
 
 export const SPEAKERS = [];
+
+// Phone number authors can call (Venue & Contact page and footer).
+export const PHONE = { label: "+1 (240) 703-9366", href: "tel:+12407039366" };

@@ -23,7 +23,7 @@ Deno.serve(async (req) => {
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const { data: rows, error } = await db
     .from("notifications")
-    .select("id, recipient, subject, body, attempts")
+    .select("id, recipient, subject, body, attempts, reply_to")
     .or(`state.eq.queued,and(state.eq.failed,attempts.lt.${MAX_ATTEMPTS})`)
     .order("created_at")
     .limit(40);
@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
           "Content-Type": "application/json",
           "Idempotency-Key": n.id, // safe retries
         },
-        body: JSON.stringify({ from, to: [n.recipient], subject: n.subject, text: n.body }),
+        body: JSON.stringify({ from, to: [n.recipient], subject: n.subject, text: n.body, ...(n.reply_to ? { reply_to: n.reply_to } : {}) }),
       });
       if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 300)}`);
       await db.from("notifications").update({ state: "sent", sent_at: new Date().toISOString(), attempts: n.attempts + 1, last_error: null }).eq("id", n.id);
