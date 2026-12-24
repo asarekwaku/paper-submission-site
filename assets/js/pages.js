@@ -1,7 +1,7 @@
 // Renderers for the public pages.
 import { header, footer, loadPublic, esc, paras, fmtET, fmtCutoff, fmtDay, fmtTime, windowState, countdown,
   url, splitTopics } from "./site.js";
-import { PHONE } from "./defaults.js";
+import { PHONES } from "./defaults.js";
 
 const $ = (s) => document.querySelector(s);
 
@@ -305,7 +305,7 @@ function venue({ settings: s, content }) {
     <aside class="side-panel" aria-labelledby="contact-h">
       <h2 id="contact-h">Contact</h2>
       <dl>
-        <dt>Phone</dt><dd><a href="${PHONE.href}">${PHONE.label}</a></dd>
+        <dt>Phone</dt><dd>${PHONES.map((n) => `<a href="tel:${n.replace(/[^+\d]/g, "")}">${n}</a>`).join("<br>")}</dd>
         <dt>Conference mailbox</dt><dd>${s.mailbox ? `<a href="mailto:${esc(s.mailbox)}">${esc(s.mailbox)}</a>` : "To be announced"}</dd>
         <dt>Accessibility requests</dt><dd>${s.accessibility_contact ? esc(s.accessibility_contact) : "To be announced"}</dd>
       </dl>

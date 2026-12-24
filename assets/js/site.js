@@ -182,7 +182,6 @@ export function footer(settings = D.SETTINGS) {
         <li><a href="${url("portal/edit.html")}">New submission</a></li>
         <li><a href="${url("portal/index.html")}">My submissions</a></li>
         ${settings.mailbox ? `<li><a href="mailto:${esc(settings.mailbox)}">${esc(settings.mailbox)}</a></li>` : ""}
-        <li><a href="${D.PHONE.href}">${D.PHONE.label}</a></li>
         <li><a href="${url("staff/index.html")}">Organizer sign-in</a></li>
       </ul></div>
     </div>
