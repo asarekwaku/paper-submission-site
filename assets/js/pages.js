@@ -306,7 +306,7 @@ function venue({ settings: s, content }) {
       <h2 id="contact-h">Contact</h2>
       <dl>
         <dt>Phone</dt><dd>${PHONES.map((n) => `<a href="tel:${n.replace(/[^+\d]/g, "")}">${n}</a>`).join("<br>")}</dd>
-        <dt>Conference mailbox</dt><dd>${s.mailbox ? `<a href="mailto:${esc(s.mailbox)}">${esc(s.mailbox)}</a>` : "To be announced"}</dd>
+        ${s.mailbox ? `<dt>Conference mailbox</dt><dd><a href="mailto:${esc(s.mailbox)}">${esc(s.mailbox)}</a></dd>` : ""}
         <dt>Accessibility requests</dt><dd>${s.accessibility_contact ? esc(s.accessibility_contact) : "To be announced"}</dd>
       </dl>
       <p class="muted" style="margin:16px 0 0;font-size:.9rem;padding-top:12px;border-top:1px solid var(--line)">Questions about a specific abstract? Include your reference number (for example MATC27-0001).</p>
